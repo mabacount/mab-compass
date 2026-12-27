@@ -4,7 +4,6 @@ import {
   Brain,
   CalendarDays,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Compass,
   Database,
@@ -13,7 +12,6 @@ import {
   FolderOpen,
   FolderArchive,
   FolderPlus,
-  GripVertical,
   Layers,
   MessageSquarePlus,
   Mic,
@@ -93,13 +91,9 @@ export function AntigravitySidebar({
   onCreateChatSession,
   onSwitchChatSession,
   onDeleteChatSession,
-  canMoveLeft,
-  canMoveRight,
-  onMoveLeft,
-  onMoveRight,
-  onDragStartPane,
 }: AntigravitySidebarProps) {
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+  const [toolsExpanded, setToolsExpanded] = useState(false);
 
   useEffect(() => {
     setExpandedProjects((prev) => {
@@ -222,7 +216,7 @@ export function AntigravitySidebar({
       {isNarrowViewport && onCloseMobile && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 top-[38px] bg-black/60 backdrop-blur-[2px] z-30 md:hidden"
+          className="fixed inset-0 top-[36px] bg-black/60 backdrop-blur-[2px] z-30 md:hidden"
         />
       )}
       <aside
@@ -230,109 +224,94 @@ export function AntigravitySidebar({
         style={isNarrowViewport ? undefined : { width: `${width}px` }}
         className={`${
           isNarrowViewport
-            ? "fixed top-[38px] left-0 bottom-0 z-40 w-[260px] shadow-2xl"
+            ? "fixed top-[36px] left-0 bottom-0 z-40 w-[260px] shadow-2xl"
             : "shrink-0 h-full min-w-0"
-        } bg-[#121317] border-x border-white/[0.07] flex flex-col justify-between min-h-0 select-none`}
+        } bg-[#111112] border-x border-white/[0.065] flex flex-col justify-between min-h-0 select-none`}
       >
         {/* Top Scrollable Area */}
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          {!isNarrowViewport && (onMoveLeft || onMoveRight) && (
-            <div
-              draggable={!!onDragStartPane}
-              onDragStart={onDragStartPane}
-              className="h-[26px] px-2 border-b border-white/[0.05] flex items-center justify-between text-[10px] text-white/40 cursor-grab active:cursor-grabbing shrink-0"
-              title="کشیدن یا کلیک برای جابجایی ستون"
-            >
-              <span className="inline-flex items-center gap-1">
-                <GripVertical className="w-3 h-3" />
-                <span>فهرست</span>
-              </span>
-              <div className="flex items-center gap-0.5">
-                {canMoveLeft && onMoveLeft && (
-                  <button
-                    type="button"
-                    onClick={onMoveLeft}
-                    title="انتقال ستون به چپ"
-                    className="p-0.5 rounded hover:bg-white/[0.08] hover:text-white"
-                  >
-                    <ChevronLeft className="w-3 h-3" />
-                  </button>
-                )}
-                {canMoveRight && onMoveRight && (
-                  <button
-                    type="button"
-                    onClick={onMoveRight}
-                    title="انتقال ستون به راست"
-                    className="p-0.5 rounded hover:bg-white/[0.08] hover:text-white"
-                  >
-                    <ChevronRight className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-          {/* + New Conversation & Quick Capture («هی بنده») */}
-          <div className="p-2.5 pb-1.5 shrink-0 flex items-center gap-1.5">
+          {/* Primary Monochrome Actions (Antigravity calm top stack) */}
+          <div className="px-2 pt-2.5 pb-1.5 shrink-0 space-y-0.5">
             <button
               type="button"
               onClick={() => {
                 onNewConversation();
                 if (isNarrowViewport && onCloseMobile) onCloseMobile();
               }}
-              className="flex-1 px-2.5 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[12px] font-medium text-white flex items-center gap-1.5 transition"
+              className="w-full h-[28px] px-2.5 rounded-[6px] hover:bg-[#1E1E20] text-[12.5px] font-medium text-[#E4E4E7] flex items-center gap-2 transition"
             >
-              <Plus className="w-3.5 h-3.5 text-white/80 shrink-0" />
-              <span dir="rtl" className="truncate">
-                گفتگوی جدید
-              </span>
+              <Plus className="w-3.5 h-3.5 text-white/50 shrink-0" strokeWidth={1.6} />
+              <span dir="rtl" className="truncate">گفتگوی جدید</span>
             </button>
+
             {onOpenQuickCapture && (
               <button
                 type="button"
                 onClick={onOpenQuickCapture}
-                title="ثبت سریع آفلاین «هی بنده» (Ctrl+Shift+Space)"
-                className="px-2 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 flex items-center gap-1 text-[11px] font-semibold shrink-0 transition"
+                title="ثبت سریع صوتی «هی بنده» (Ctrl+Shift+Space)"
+                className="w-full h-[28px] px-2.5 rounded-[6px] hover:bg-[#1E1E20] text-[12.5px] text-[#A1A1AA] hover:text-[#E4E4E7] flex items-center justify-between gap-2 transition"
               >
-                <Mic className="w-3.5 h-3.5" />
+                <span className="flex items-center gap-2 min-w-0">
+                  <Mic className="w-3.5 h-3.5 text-white/45 shrink-0" strokeWidth={1.6} />
+                  <span dir="rtl" className="truncate">ثبت سریع (هی بنده)</span>
+                </span>
+                <span className="font-mono text-[10px] text-[#63636B]">⌃⇧Space</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setToolsExpanded((v) => !v)}
+              className="w-full h-[28px] px-2.5 rounded-[6px] hover:bg-[#1E1E20] text-[12.5px] text-[#A1A1AA] hover:text-[#E4E4E7] flex items-center justify-between gap-2 transition"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Layers className="w-3.5 h-3.5 text-white/45 shrink-0" strokeWidth={1.6} />
+                <span dir="rtl" className="truncate">ابزارها و نماها</span>
+              </span>
+              {toolsExpanded ? (
+                <ChevronDown className="w-3.5 h-3.5 text-white/40 shrink-0" strokeWidth={1.6} />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-white/40 shrink-0" strokeWidth={1.6} />
+              )}
+            </button>
           </div>
 
-          {/* Quick Links (replaces Automations / Customizations — opens Right Canvas Tabs!) */}
-          <nav className="px-2 py-1 space-y-0.5 shrink-0">
-            {quickLinks.map((item) => {
-              const Icon = item.icon;
-              const isSelected = activeCanvasTabId === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectQuickLink(item.id)}
-                  className={`w-full px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center justify-between gap-2 transition group ${
-                    isSelected
-                      ? "bg-white/[0.09] text-white font-medium"
-                      : "text-[#A1A6B4] hover:bg-white/[0.04] hover:text-white"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isSelected ? item.accentClass : "text-white/50 group-hover:text-white/80"
-                      }`}
-                    />
-                    <span dir="rtl" className="truncate">
-                      {item.label}
-                    </span>
-                  </div>
-                  {item.badge !== null && (
-                    <span className="font-mono text-[10px] text-white/45 shrink-0">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Collapsible monochrome drawer for the 10 views (collapsed by default so Projects shows first!) */}
+          {toolsExpanded && (
+            <nav className="px-2 py-1 space-y-0.5 shrink-0 border-b border-white/[0.065] pb-2 mb-1">
+              {quickLinks.map((item) => {
+                const Icon = item.icon;
+                const isSelected = activeCanvasTabId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectQuickLink(item.id)}
+                    className={`w-full h-[28px] px-2.5 rounded-[6px] text-[12.5px] flex items-center justify-between gap-2 transition ${
+                      isSelected
+                        ? "bg-[#242427] text-[#E4E4E7] font-medium"
+                        : "text-[#A1A1AA] hover:bg-[#1E1E20] hover:text-[#E4E4E7]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isSelected ? "text-white/85" : "text-white/45"
+                        }`}
+                        strokeWidth={1.6}
+                      />
+                      <span dir="rtl" className="truncate">{item.label}</span>
+                    </div>
+                    {item.badge !== null && (
+                      <span className="font-mono text-[11px] tabular-nums text-[#63636B] shrink-0">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           <div className="mx-3 my-2 border-t border-white/[0.06] shrink-0" />
 

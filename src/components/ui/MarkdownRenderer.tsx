@@ -25,20 +25,20 @@ function renderInline(text: string): React.ReactNode[] {
         <code
           key={key++}
           dir="ltr"
-          className="inline-block px-1.5 py-[1px] mx-0.5 rounded bg-white/[0.08] border border-white/[0.06] font-mono text-[0.86em] leading-snug text-[#E2E8F0] align-baseline"
+          className="inline-block px-1.5 py-[1px] mx-0.5 rounded-[4px] bg-[#1A1D24] border border-white/[0.06] font-mono text-[12px] leading-snug text-[#8AB4F8] align-baseline"
         >
           {token.slice(1, -1)}
         </code>
       );
     } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(
-        <strong key={key++} className="font-bold text-white">
+        <strong key={key++} className="font-semibold text-[#F4F4F5]">
           {token.slice(2, -2)}
         </strong>
       );
     } else if (token.startsWith("*") && token.endsWith("*")) {
       nodes.push(
-        <em key={key++} className="italic text-white/85">
+        <em key={key++} className="italic text-[#E4E4E7]/85">
           {token.slice(1, -1)}
         </em>
       );
@@ -139,8 +139,8 @@ export function MarkdownRenderer({
           <h1
             key={blockKey++}
             className={`${
-              compact ? "text-[16px] mt-3 mb-1.5" : "text-[20px] sm:text-[22px] mt-5 mb-2.5 pb-2 border-b border-white/[0.08]"
-            } font-bold text-white tracking-tight leading-snug`}
+              compact ? "text-[15.5px] mt-3 mb-1.5" : "text-[19px] sm:text-[20px] mt-5 mb-2.5 pb-2 border-b border-white/[0.065]"
+            } font-semibold text-[#F4F4F5] tracking-tight leading-snug`}
           >
             {renderInline(text)}
           </h1>
@@ -150,8 +150,8 @@ export function MarkdownRenderer({
           <h2
             key={blockKey++}
             className={`${
-              compact ? "text-[14.5px] mt-3 mb-1" : "text-[17px] mt-5 mb-2"
-            } font-bold text-white leading-snug`}
+              compact ? "text-[14px] mt-3 mb-1" : "text-[16px] mt-5 mb-2"
+            } font-semibold text-[#F4F4F5] leading-snug`}
           >
             {renderInline(text)}
           </h2>
@@ -161,15 +161,15 @@ export function MarkdownRenderer({
           <h3
             key={blockKey++}
             className={`${
-              compact ? "text-[13.5px] mt-2.5 mb-1" : "text-[15px] mt-4 mb-1.5"
-            } font-semibold text-white/95 leading-snug`}
+              compact ? "text-[13.5px] mt-2.5 mb-1" : "text-[14.5px] mt-4 mb-1.5"
+            } font-semibold text-[#E4E4E7] leading-snug`}
           >
             {renderInline(text)}
           </h3>
         );
       } else {
         blocks.push(
-          <h4 key={blockKey++} className="text-[13.5px] font-semibold text-blue-300 mt-3 mb-1">
+          <h4 key={blockKey++} className="text-[13px] font-semibold text-[#E4E4E7] mt-3 mb-1">
             {renderInline(text)}
           </h4>
         );

@@ -3675,6 +3675,43 @@ fn cmd_asr_stop_live(
 }
 
 #[tauri::command]
+fn cmd_asr_wake_status() -> Result<bool, String> {
+    Ok(mab_asr::wake::is_wake_listener_running())
+}
+
+#[tauri::command]
+fn cmd_asr_wake_start(state: State<'_, AppState>) -> Result<(), String> {
+    mab_asr::wake::start_wake_listener(&state.app_data_dir)
+}
+
+#[tauri::command]
+fn cmd_asr_wake_stop() -> Result<(), String> {
+    mab_asr::wake::stop_wake_listener();
+    Ok(())
+}
+
+#[tauri::command]
+fn cmd_asr_wake_poll() -> Result<bool, String> {
+    Ok(mab_asr::wake::take_wake_detected())
+}
+
+#[tauri::command]
+fn cmd_save_inbox_voice_note(
+    state: State<'_, AppState>,
+    audio_path: Option<String>,
+    transcript_text: String,
+) -> Result<NotebookEntry, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    save_inbox_voice_note(&conn, audio_path.as_deref(), &transcript_text)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_paste_to_active_window() -> Result<(), String> {
+    mab_asr::paste::send_ctrl_v_to_active_window()
+}
+
+#[tauri::command]
 fn cmd_asr_list_jobs(state: State<'_, AppState>) -> Result<Vec<AsrJob>, String> {
     let conn = state.db.lock().map_err(|e| e.to_string())?;
     list_asr_jobs(&conn).map_err(|e| e.to_string())
@@ -4246,6 +4283,12 @@ pub fn run() {
             cmd_asr_start_live,
             cmd_asr_poll_live,
             cmd_asr_stop_live,
+            cmd_asr_wake_status,
+            cmd_asr_wake_start,
+            cmd_asr_wake_stop,
+            cmd_asr_wake_poll,
+            cmd_save_inbox_voice_note,
+            cmd_paste_to_active_window,
             cmd_asr_list_jobs,
             cmd_asr_transcribe_long_file,
             // v5.0: Notebooks & Composite Knowledge Store

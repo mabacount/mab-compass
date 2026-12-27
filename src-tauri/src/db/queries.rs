@@ -4923,13 +4923,24 @@ pub fn query_tasks_by_context(
 // =========================================================================
 
 pub fn seed_default_notebooks_if_empty(conn: &Connection) -> Result<()> {
+    let now = Local::now().to_rfc3339();
+    // Always guarantee the Unified Inbox («صندوق ورودی») exists so Quick Capture never asks for a project!
+    conn.execute(
+        "INSERT OR IGNORE INTO notebooks (id, project_id, title, description, color_hex, icon, sync_version, device_id, created_at, updated_at)
+         VALUES ('NB-INBOX', NULL, 'صندوق ورودی', 'تمام ورودی‌های صوتی و متنی خام ابتدا اینجا ذخیره می‌شوند و بعداً توسط هوش مصنوعی بین پروژه‌ها تفکیک می‌شوند.', '#A1A1AA', 'inbox', 1, 'desktop', ?1, ?1)",
+        params![now],
+    )?;
+
     let cnt: i64 = conn
-        .query_row("SELECT COUNT(*) FROM notebooks WHERE deleted_at IS NULL", [], |r| r.get(0))
+        .query_row(
+            "SELECT COUNT(*) FROM notebooks WHERE deleted_at IS NULL AND id != 'NB-INBOX'",
+            [],
+            |r| r.get(0),
+        )
         .unwrap_or(0);
     if cnt > 0 {
         return Ok(());
     }
-    let now = Local::now().to_rfc3339();
     let defaults = [
         ("NB-GERDALO", "گردالو", "دفترچه یادداشت‌ها، اسکن‌ها و ایده‌های پروژه گردالو", "#6366F1", "notebook"),
         ("NB-ZIGHOOSH", "زیگهوش", "دفترچه یادداشت‌ها، مستندات و جلسات زیگهوش", "#0EA5E9", "sparkles"),
@@ -4943,6 +4954,40 @@ pub fn seed_default_notebooks_if_empty(conn: &Connection) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// Saves a quick voice/text note directly into the Unified Inbox (`NB-INBOX`) without asking for a project.
+/// Later, during manual AI queue processing, multiple notes inside can be split across different projects.
+pub fn save_inbox_voice_note(
+    conn: &Connection,
+    audio_path: Option<&str>,
+    transcript_text: &str,
+) -> Result<NotebookEntry> {
+    let _ = seed_default_notebooks_if_empty(conn);
+    let preview: String = transcript_text
+        .trim()
+        .chars()
+        .take(52)
+        .collect();
+    let title = if preview.is_empty() {
+        "یادداشت صوتی خام".to_string()
+    } else if transcript_text.trim().chars().count() > 52 {
+        format!("{}…", preview.trim())
+    } else {
+        preview
+    };
+    let entry_type = if audio_path.is_some() { "VOICE" } else { "TEXT" };
+    create_notebook_entry(
+        conn,
+        "NB-INBOX",
+        entry_type,
+        &title,
+        "",
+        transcript_text.trim(),
+        None,
+        audio_path,
+        &["inbox".to_string()],
+    )
 }
 
 pub fn list_notebooks(conn: &Connection) -> Result<Vec<Notebook>> {

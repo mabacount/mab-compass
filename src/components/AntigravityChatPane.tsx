@@ -190,7 +190,7 @@ export function AntigravityChatPane({
       }}
       onDragLeave={() => setIsDraggingFile(false)}
       onDrop={handleDrop}
-      className={`flex-1 min-w-0 h-full bg-[#0D0E11] flex flex-col min-h-0 relative overflow-hidden ${
+      className={`flex-1 min-w-0 h-full bg-[#0B0B0C] flex flex-col min-h-0 relative overflow-hidden ${
         isDraggingFile ? "ring-2 ring-inset ring-blue-500/60" : ""
       }`}
     >
@@ -210,7 +210,7 @@ export function AntigravityChatPane({
       {/* Slim Conversation Header (Antigravity Style) */}
       <div
         dir="ltr"
-        className="min-h-[38px] px-3 py-1 border-b border-white/[0.06] bg-[#0E0F12] flex items-center justify-between gap-2 flex-wrap shrink-0"
+        className="min-h-[34px] px-3 py-1 border-b border-white/[0.065] bg-[#0B0B0C] flex items-center justify-between gap-2 flex-wrap shrink-0"
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           {onDragStartPane && (
@@ -350,7 +350,7 @@ export function AntigravityChatPane({
       {showMemoryDrawer && (
         <div
           dir="rtl"
-          className="px-4 py-3 border-b border-white/[0.07] bg-[#111216] space-y-2 max-h-52 overflow-y-auto shrink-0"
+          className="px-4 py-3 border-b border-white/[0.065] bg-[#111112] space-y-2 max-h-52 overflow-y-auto shrink-0"
         >
           <div className="flex items-center justify-between text-[11.5px]">
             <span className="font-semibold text-emerald-400 flex items-center gap-1.5">
@@ -440,7 +440,7 @@ export function AntigravityChatPane({
           if (m.sender === "USER") {
             return (
               <div key={m.id} className="space-y-1">
-                <div className="rounded-xl bg-[#16171C] border border-white/[0.08] px-4 py-3 text-[13.5px] text-[#F3F4F6] leading-[1.85] whitespace-pre-wrap break-words">
+                <div className="rounded-[10px] bg-[#161618] border border-white/[0.07] px-3.5 py-2.5 text-[13.5px] text-[#E4E4E7] leading-[1.72] whitespace-pre-wrap break-words">
                   {m.message_text}
                 </div>
                 <div className="flex items-center justify-end px-1 text-[10px] text-white/35 font-mono">
@@ -523,7 +523,7 @@ export function AntigravityChatPane({
                       key={`${m.id}-art-${idx}-${art.entity_id}`}
                       type="button"
                       onClick={() => onOpenArtifactTab(art)}
-                      className="w-full text-right rounded-xl bg-[#131419] hover:bg-[#191B22] border border-white/[0.10] hover:border-white/[0.22] px-4 py-3 transition group block shadow-sm"
+                      className="w-full text-right rounded-[10px] bg-[#131315] hover:bg-[#19191C] border border-white/[0.08] hover:border-white/[0.16] px-3.5 py-2.5 transition group block"
                     >
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <div className="flex items-center gap-2 min-w-0">
@@ -614,8 +614,8 @@ export function AntigravityChatPane({
       </div>
 
       {/* Antigravity Elevated Bottom Composer Box */}
-      <div className="px-3.5 pb-3 pt-1.5 shrink-0 bg-[#0D0E11] relative z-20">
-        <div className="rounded-2xl bg-[#16171C] border border-white/[0.10] focus-within:border-white/[0.22] transition shadow-lg relative">
+      <div className="px-3.5 pb-3 pt-1.5 shrink-0 bg-[#0B0B0C] relative z-20">
+        <div className="max-w-[760px] mx-auto rounded-[12px] bg-[#161618] border border-white/[0.10] focus-within:border-white/[0.22] transition relative">
           <textarea
             ref={textareaRef}
             dir="rtl"
@@ -700,13 +700,13 @@ export function AntigravityChatPane({
               </div>
             </div>
 
-            {/* Right side: Circular Antigravity Blue Send Button */}
+            {/* Right side: Circular Antigravity Monochrome Send Button */}
             <button
               type="button"
               onClick={onSendChat}
               disabled={isSendingChat || !chatInput.trim()}
               title="ارسال (Enter)"
-              className="w-8 h-8 rounded-full bg-[#3B82F6] hover:bg-blue-500 text-white flex items-center justify-center shadow-sm transition disabled:opacity-35 disabled:cursor-not-allowed shrink-0"
+              className="w-7 h-7 rounded-full bg-[#F4F4F5] hover:bg-white text-[#0B0B0C] flex items-center justify-center transition disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
             >
               {isSendingChat ? (
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />

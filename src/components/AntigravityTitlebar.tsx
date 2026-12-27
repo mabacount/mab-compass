@@ -70,15 +70,15 @@ export function AntigravityTitlebar({
     <header
       dir="ltr"
       data-tauri-drag-region
-      className="h-[38px] bg-[#111216] border-b border-white/[0.07] flex items-center justify-between pl-2.5 pr-0 select-none shrink-0 z-30 tauri-drag"
+      className="h-[36px] bg-[#111112] border-b border-white/[0.065] flex items-center justify-between pl-2.5 pr-0 select-none shrink-0 z-30 tauri-drag"
     >
       {/* Left: Brand + Sidebar Toggle + Tab History */}
-      <div className="flex items-center gap-1.5 tauri-no-drag shrink-0">
+      <div className="flex items-center gap-1 tauri-no-drag shrink-0">
         <div className="flex items-center gap-1.5 pr-1.5">
-          <div className="w-6 h-6 rounded-md bg-white/[0.06] border border-white/[0.09] flex items-center justify-center text-white">
-            <Compass className="w-3.5 h-3.5 text-blue-400" />
+          <div className="w-5 h-5 rounded-[5px] bg-white/[0.05] border border-white/[0.07] flex items-center justify-center text-white/60">
+            <Compass className="w-3.5 h-3.5" strokeWidth={1.6} />
           </div>
-          <span className="text-[12px] font-semibold text-white/90 tracking-tight hidden sm:inline">
+          <span className="text-[12px] font-medium text-[#E4E4E7] tracking-tight hidden sm:inline">
             Mab-Compass
           </span>
         </div>
@@ -87,13 +87,13 @@ export function AntigravityTitlebar({
           type="button"
           onClick={onToggleSidebar}
           title={isSidebarOpen ? "بستن سایدبار چپ" : "باز کردن سایدبار چپ"}
-          className={`w-7 h-7 rounded-md flex items-center justify-center transition ${
+          className={`w-7 h-7 rounded-[6px] flex items-center justify-center transition ${
             isSidebarOpen
-              ? "text-white/80 hover:bg-white/[0.07]"
-              : "text-white/45 hover:text-white hover:bg-white/[0.07]"
+              ? "text-white/80 hover:bg-white/[0.06]"
+              : "text-white/45 hover:text-white/90 hover:bg-white/[0.06]"
           }`}
         >
-          <PanelLeft className="w-3.5 h-3.5" />
+          <PanelLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
         </button>
 
         <button
@@ -101,9 +101,9 @@ export function AntigravityTitlebar({
           disabled={!canGoBack}
           onClick={onGoBack}
           title="تب قبلی"
-          className="w-6 h-6 rounded-md flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.07] disabled:opacity-25 transition"
+          className="w-6 h-6 rounded-[6px] flex items-center justify-center text-white/50 hover:text-white/90 hover:bg-white/[0.06] disabled:opacity-25 transition"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
         </button>
 
         <button
@@ -111,9 +111,9 @@ export function AntigravityTitlebar({
           disabled={!canGoForward}
           onClick={onGoForward}
           title="تب بعدی"
-          className="w-6 h-6 rounded-md flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.07] disabled:opacity-25 transition"
+          className="w-6 h-6 rounded-[6px] flex items-center justify-center text-white/50 hover:text-white/90 hover:bg-white/[0.06] disabled:opacity-25 transition"
         >
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.6} />
         </button>
       </div>
 
@@ -122,14 +122,14 @@ export function AntigravityTitlebar({
         data-tauri-drag-region
         className="flex-1 h-full flex items-center justify-center px-3 min-w-0 tauri-drag"
       >
-        <div className="flex items-center gap-1.5 text-[12px] text-white/65 truncate max-w-[440px] pointer-events-none">
-          <span className="font-medium text-white/85 truncate" dir="auto">
+        <div className="flex items-center gap-1.5 text-[12px] truncate max-w-[460px] pointer-events-none">
+          <span className="text-white/50 truncate" dir="auto">
             {dash.active_project.name}
           </span>
           {activeSessionTitle && (
             <>
-              <span className="text-white/30">/</span>
-              <span className="text-white/60 truncate" dir="auto">
+              <span className="text-white/25">/</span>
+              <span className="text-white/85 font-medium truncate" dir="auto">
                 {activeSessionTitle}
               </span>
             </>
@@ -137,16 +137,16 @@ export function AntigravityTitlebar({
         </div>
       </div>
 
-      {/* Right: Compact Utility Actions + Right Canvas Toggle + Native Window Controls */}
-      <div className="flex items-center gap-1 tauri-no-drag shrink-0 h-full">
+      {/* Right: Minimal Monochrome Actions + Status Dot + Native Window Controls */}
+      <div className="flex items-center gap-0.5 tauri-no-drag shrink-0 h-full">
         {dash.can_undo && (
           <button
             type="button"
             onClick={onUndo}
             title={dash.last_undo_summary || "بازگردانی آخرین تغییر"}
-            className="px-2 py-1 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-300 text-[11px] font-medium flex items-center gap-1 transition"
+            className="px-2 py-1 rounded-[6px] text-white/55 hover:text-white/90 hover:bg-white/[0.06] text-[11px] font-medium flex items-center gap-1 transition"
           >
-            <RotateCcw className="w-3 h-3" />
+            <RotateCcw className="w-3 h-3" strokeWidth={1.6} />
             <span className="hidden lg:inline">بازگردانی</span>
           </button>
         )}
@@ -155,17 +155,11 @@ export function AntigravityTitlebar({
           type="button"
           onClick={onRecheckConnection}
           disabled={isCheckingConnection}
-          title={connectionStatus?.message || "وضعیت اتصال مدل هوش مصنوعی"}
-          className={`px-2 py-1 rounded-md border text-[11px] font-medium inline-flex items-center gap-1.5 transition ${
-            isCheckingConnection
-              ? "bg-white/[0.04] border-white/[0.07] text-white/50"
-              : isConnected
-              ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300 hover:bg-emerald-500/20"
-              : "bg-rose-500/10 border-rose-500/25 text-rose-300 hover:bg-rose-500/20"
-          }`}
+          title={connectionStatus?.message || "وضعیت اتصال مدل هوش مصنوعی (آفلاین / قفل دستی)"}
+          className="px-2 py-1 rounded-[6px] text-[11px] text-white/55 hover:text-white/90 hover:bg-white/[0.06] inline-flex items-center gap-1.5 transition"
         >
           {isCheckingConnection ? (
-            <RefreshCw className="w-3 h-3 animate-spin" />
+            <RefreshCw className="w-3 h-3 animate-spin" strokeWidth={1.6} />
           ) : (
             <span
               className={`w-1.5 h-1.5 rounded-full ${
@@ -183,18 +177,18 @@ export function AntigravityTitlebar({
           onClick={onSyncMabFocus}
           disabled={isSyncing}
           title="همگام‌سازی با Mab-Focus"
-          className="w-7 h-7 rounded-md text-white/65 hover:text-white hover:bg-white/[0.07] flex items-center justify-center transition disabled:opacity-40"
+          className="w-7 h-7 rounded-[6px] text-white/50 hover:text-white/90 hover:bg-white/[0.06] flex items-center justify-center transition disabled:opacity-40"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-blue-400 ${isSyncing ? "animate-spin" : ""}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} strokeWidth={1.6} />
         </button>
 
         <button
           type="button"
           onClick={onExportExcel}
           title="خروجی اکسل کارفرما"
-          className="w-7 h-7 rounded-md text-emerald-400/80 hover:text-emerald-300 hover:bg-emerald-500/10 flex items-center justify-center transition"
+          className="w-7 h-7 rounded-[6px] text-white/50 hover:text-white/90 hover:bg-white/[0.06] flex items-center justify-center transition"
         >
-          <FileSpreadsheet className="w-3.5 h-3.5" />
+          <FileSpreadsheet className="w-3.5 h-3.5" strokeWidth={1.6} />
         </button>
 
         {onOpenLogs && (
@@ -202,9 +196,9 @@ export function AntigravityTitlebar({
             type="button"
             onClick={onOpenLogs}
             title="مشاهده لاگ‌ها و رویدادهای سیستم"
-            className="w-7 h-7 rounded-md text-white/65 hover:text-white hover:bg-white/[0.07] flex items-center justify-center transition"
+            className="w-7 h-7 rounded-[6px] text-white/50 hover:text-white/90 hover:bg-white/[0.06] flex items-center justify-center transition"
           >
-            <Terminal className="w-3.5 h-3.5 text-blue-400" />
+            <Terminal className="w-3.5 h-3.5" strokeWidth={1.6} />
           </button>
         )}
 
@@ -212,16 +206,16 @@ export function AntigravityTitlebar({
           type="button"
           onClick={onToggleRightCanvas}
           title={isRightCanvasOpen ? "بستن بوم سمت راست" : "باز کردن بوم سمت راست"}
-          className={`w-7 h-7 rounded-md flex items-center justify-center transition ${
+          className={`w-7 h-7 rounded-[6px] flex items-center justify-center transition ${
             isRightCanvasOpen
-              ? "bg-white/[0.08] text-white"
-              : "text-white/55 hover:text-white hover:bg-white/[0.07]"
+              ? "bg-white/[0.07] text-[#E4E4E7]"
+              : "text-white/50 hover:text-white/90 hover:bg-white/[0.06]"
           }`}
         >
-          <PanelRight className="w-3.5 h-3.5" />
+          <PanelRight className="w-3.5 h-3.5" strokeWidth={1.6} />
         </button>
 
-        <div className="w-[1px] h-4 bg-white/[0.09] mx-0.5" />
+        <div className="w-[1px] h-3.5 bg-white/[0.07] mx-1" />
 
         {/* Native Windows Controls on Far Right (LTR) */}
         <div className="flex items-center h-full">
@@ -231,7 +225,7 @@ export function AntigravityTitlebar({
             className="mab-titlebar-btn"
             title="Minimize"
           >
-            <Minus className="w-3 h-3" />
+            <Minus className="w-3 h-3" strokeWidth={1.6} />
           </button>
           <button
             type="button"
@@ -239,7 +233,7 @@ export function AntigravityTitlebar({
             className="mab-titlebar-btn"
             title="Maximize"
           >
-            <Square className="w-2.5 h-2.5" />
+            <Square className="w-2.5 h-2.5" strokeWidth={1.6} />
           </button>
           <button
             type="button"
@@ -247,7 +241,7 @@ export function AntigravityTitlebar({
             className="mab-titlebar-btn mab-titlebar-btn-close"
             title="Close"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" strokeWidth={1.6} />
           </button>
         </div>
       </div>

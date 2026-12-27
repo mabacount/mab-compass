@@ -3,60 +3,73 @@
 @tailwind utilities;
 
 :root {
-  /* === Anytype-Grade Obsidian Surfaces === */
-  --mab-bg-base: #0D0E11;
-  --mab-bg-sidebar: #131418;
-  --mab-bg-surface: #18191E;
-  --mab-bg-hover: #202229;
-  --mab-bg-elevated: #252732;
-  --mab-bg-active: #2D303D;
-  --mab-border-subtle: rgba(255, 255, 255, 0.07);
-  --mab-border-input: rgba(255, 255, 255, 0.10);
-  --mab-border-input-hover: rgba(255, 255, 255, 0.18);
+  /* === v4.0 Native Antigravity True-Neutral Tokens === */
+  --ag-bg-canvas: #0B0B0C;
+  --ag-bg-chrome: #111112;
+  --ag-bg-surface: #161618;
+  --ag-bg-hover: #1E1E20;
+  --ag-bg-active: #242427;
+  --ag-bg-elevated: #1C1C1F;
+  --ag-border-subtle: rgba(255, 255, 255, 0.065);
+  --ag-border-default: rgba(255, 255, 255, 0.10);
+  --ag-border-focus: rgba(255, 255, 255, 0.22);
+  --ag-text-primary: #E4E4E7;
+  --ag-text-secondary: #A1A1AA;
+  --ag-text-muted: #63636B;
+  --ag-code-fg: #8AB4F8;
+  --ag-code-bg: rgba(138, 180, 248, 0.10);
+  --ag-send-bg: #F4F4F5;
+  --ag-send-fg: #0B0B0C;
 
-  /* === Refined Semantic Colors === */
-  --mab-color-focus: #3B82F6;
+  /* === Backward-compatible aliases mapped to true-neutral tokens === */
+  --mab-bg-base: var(--ag-bg-canvas);
+  --mab-bg-sidebar: var(--ag-bg-chrome);
+  --mab-bg-surface: var(--ag-bg-surface);
+  --mab-bg-hover: var(--ag-bg-hover);
+  --mab-bg-elevated: var(--ag-bg-elevated);
+  --mab-bg-active: var(--ag-bg-active);
+  --mab-border-subtle: var(--ag-border-subtle);
+  --mab-border-input: var(--ag-border-default);
+  --mab-border-input-hover: var(--ag-border-focus);
+
+  --mab-color-focus: #8AB4F8;
   --mab-color-break: #10B981;
   --mab-color-overtime: #F59E0B;
   --mab-color-draft: #F59E0B;
-  --mab-color-edited: #8B5CF6;
+  --mab-color-edited: #A1A1AA;
   --mab-color-danger: #F43F5E;
 
-  /* === Text Hierarchy === */
-  --mab-text-primary: #F3F4F6;
-  --mab-text-secondary: #9CA3AF;
-  --mab-text-muted: #646675;
-  --mab-text-on-accent: #FFFFFF;
+  --mab-text-primary: var(--ag-text-primary);
+  --mab-text-secondary: var(--ag-text-secondary);
+  --mab-text-muted: var(--ag-text-muted);
+  --mab-text-on-accent: #0B0B0C;
 
-  /* === Alpha Tints & Soft Glows === */
-  --mab-tint-focus-12: rgba(59, 130, 246, 0.10);
-  --mab-tint-focus-24: rgba(59, 130, 246, 0.20);
-  --mab-border-focus-47: rgba(59, 130, 246, 0.35);
+  --mab-tint-focus-12: rgba(138, 180, 248, 0.10);
+  --mab-tint-focus-24: rgba(138, 180, 248, 0.16);
+  --mab-border-focus-47: rgba(138, 180, 248, 0.28);
 
   --mab-tint-break-12: rgba(16, 185, 129, 0.10);
-  --mab-border-break-47: rgba(16, 185, 129, 0.35);
+  --mab-border-break-47: rgba(16, 185, 129, 0.28);
 
   --mab-tint-warning-10: rgba(245, 158, 11, 0.08);
-  --mab-tint-warning-14: rgba(245, 158, 11, 0.14);
-  --mab-border-warning-47: rgba(245, 158, 11, 0.35);
+  --mab-tint-warning-14: rgba(245, 158, 11, 0.12);
+  --mab-border-warning-47: rgba(245, 158, 11, 0.28);
 
-  --mab-tint-edited-12: rgba(139, 92, 246, 0.10);
-  --mab-tint-edited-16: rgba(139, 92, 246, 0.15);
-  --mab-border-edited-47: rgba(139, 92, 246, 0.35);
+  --mab-tint-edited-12: rgba(255, 255, 255, 0.05);
+  --mab-tint-edited-16: rgba(255, 255, 255, 0.08);
+  --mab-border-edited-47: rgba(255, 255, 255, 0.14);
 
   --mab-tint-danger-10: rgba(244, 63, 94, 0.08);
   --mab-tint-danger-16: rgba(244, 63, 94, 0.14);
-  --mab-border-danger-47: rgba(244, 63, 94, 0.35);
+  --mab-border-danger-47: rgba(244, 63, 94, 0.28);
 
-  /* === Typography === */
   --mab-font-sans: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --mab-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* === Chrome Dimensions === */
-  --mab-titlebar-height: 46px;
-  --mab-header-height: 46px;
-  --mab-rail-collapsed-width: 64px;
-  --mab-rail-extended-width: 256px;
+  --mab-titlebar-height: 36px;
+  --mab-header-height: 36px;
+  --mab-rail-collapsed-width: 56px;
+  --mab-rail-extended-width: 248px;
 }
 
 @layer base {
@@ -70,87 +83,81 @@
 
   body {
     margin: 0;
-    background-color: var(--mab-bg-base);
-    color: var(--mab-text-primary);
+    background-color: var(--ag-bg-canvas);
+    color: var(--ag-text-primary);
     font-family: var(--mab-font-sans);
     overflow: hidden;
     user-select: none;
   }
 
   ::selection {
-    background-color: rgba(59, 130, 246, 0.35);
-    color: #FFFFFF;
+    background-color: rgba(138, 180, 248, 0.28);
+    color: #F4F4F5;
   }
 }
 
 @layer components {
-  /* Anytype Card: Smooth rounded corners, ultra-subtle border, elevation on hover */
+  /* Flat True-Neutral Card (Zero shadow/glow) */
   .mab-card {
-    background-color: var(--mab-bg-surface);
-    border: 1px solid var(--mab-border-subtle);
-    border-radius: 14px;
-    box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.3);
-    transition: border-color 160ms ease, box-shadow 160ms ease;
+    background-color: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-subtle);
+    border-radius: 10px;
+    transition: border-color 140ms ease, background-color 140ms ease;
   }
 
   .mab-card-interactive {
-    background-color: var(--mab-bg-surface);
-    border: 1px solid var(--mab-border-subtle);
-    border-radius: 14px;
-    box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.3);
-    transition: all 160ms ease;
+    background-color: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-subtle);
+    border-radius: 10px;
+    transition: border-color 140ms ease, background-color 140ms ease;
   }
 
   .mab-card-interactive:hover {
-    border-color: rgba(255, 255, 255, 0.14);
-    background-color: var(--mab-bg-hover);
+    border-color: var(--ag-border-default);
+    background-color: var(--ag-bg-hover);
   }
 
-  /* Anytype Sleek Input */
+  /* Flat True-Neutral Input (Zero blue glow) */
   .mab-input {
-    background-color: var(--mab-bg-base);
-    border: 1px solid var(--mab-border-input);
+    background-color: var(--ag-bg-canvas);
+    border: 1px solid var(--ag-border-default);
     border-radius: 10px;
-    color: var(--mab-text-primary);
-    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+    color: var(--ag-text-primary);
+    transition: border-color 120ms ease, background-color 120ms ease;
   }
 
   .mab-input:hover {
-    border-color: var(--mab-border-input-hover);
+    border-color: rgba(255, 255, 255, 0.16);
   }
 
   .mab-input:focus,
   .mab-input:focus-within {
     outline: none;
-    border-color: var(--mab-color-focus);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+    border-color: var(--ag-border-focus);
   }
 
-  /* Tactile Modern Buttons */
+  /* Antigravity Flat Monochrome Buttons */
   .mab-btn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border-radius: 10px;
-    background-color: var(--mab-color-focus);
-    color: #FFFFFF;
+    border-radius: 8px;
+    background-color: #ECECEE;
+    color: #0B0B0C;
     font-weight: 600;
-    padding: 7px 14px;
+    padding: 6px 13px;
     font-size: 12.5px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-    transition: all 140ms ease;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: background-color 120ms ease, opacity 120ms ease;
   }
 
   .mab-btn-primary:hover {
-    filter: brightness(1.1);
-    transform: translateY(-0.5px);
+    background-color: #FFFFFF;
   }
 
   .mab-btn-primary:active {
-    transform: translateY(0.5px);
-    filter: brightness(0.95);
+    opacity: 0.88;
   }
 
   .mab-btn-success {
@@ -158,20 +165,18 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border-radius: 10px;
-    background-color: var(--mab-color-break);
-    color: #FFFFFF;
+    border-radius: 8px;
+    background-color: #242427;
+    color: #E4E4E7;
     font-weight: 600;
-    padding: 7px 14px;
+    padding: 6px 13px;
     font-size: 12.5px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-    transition: all 140ms ease;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    transition: background-color 120ms ease;
   }
 
   .mab-btn-success:hover {
-    filter: brightness(1.1);
-    transform: translateY(-0.5px);
+    background-color: #2C2C30;
   }
 
   .mab-btn-ghost {
@@ -179,20 +184,20 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border-radius: 10px;
-    background-color: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--mab-border-subtle);
-    color: var(--mab-text-secondary);
+    border-radius: 8px;
+    background-color: transparent;
+    border: 1px solid var(--ag-border-subtle);
+    color: var(--ag-text-secondary);
     font-weight: 500;
-    padding: 6px 12px;
+    padding: 5px 11px;
     font-size: 12px;
-    transition: all 140ms ease;
+    transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
   }
 
   .mab-btn-ghost:hover {
-    background-color: rgba(255, 255, 255, 0.07);
-    color: var(--mab-text-primary);
-    border-color: rgba(255, 255, 255, 0.12);
+    background-color: var(--ag-bg-hover);
+    color: var(--ag-text-primary);
+    border-color: var(--ag-border-default);
   }
 
   /* Badges */
@@ -203,7 +208,7 @@
     padding: 2px 7px;
     border-radius: 6px;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.01em;
   }
 
@@ -212,32 +217,32 @@
     align-items: center;
     padding: 2px 8px;
     border-radius: 6px;
-    background-color: var(--mab-tint-edited-16);
-    border: 1px solid var(--mab-border-edited-47);
-    color: #C4B5FD;
+    background-color: var(--ag-bg-active);
+    border: 1px solid var(--ag-border-default);
+    color: var(--ag-text-secondary);
     font-family: var(--mab-font-mono);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
-  /* Custom Clean Window Titlebar Controls */
+  /* Native Window Titlebar Controls */
   .mab-titlebar-btn {
-    width: 44px;
+    width: 40px;
     height: 100%;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--mab-text-muted);
+    color: var(--ag-text-muted);
     background: transparent;
     border: none;
     transition: background-color 120ms ease, color 120ms ease;
   }
 
   .mab-titlebar-btn:hover {
-    background-color: rgba(255, 255, 255, 0.07);
-    color: var(--mab-text-primary);
+    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--ag-text-primary);
   }
 
   .mab-titlebar-btn-close:hover {
@@ -277,7 +282,7 @@
   }
 }
 
-/* Anytype Refined Ultra-slim Scrollbars */
+/* Ultra-slim True-Neutral Scrollbars */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -286,10 +291,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.11);
   border-radius: 9999px;
-  transition: background 150ms ease;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.22);
 }

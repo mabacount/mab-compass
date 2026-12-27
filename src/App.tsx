@@ -210,6 +210,7 @@ export default function App() {
 
   // v5.0: Quick Capture («هی بنده») & Windows Explorer Context-Menu Sort Modal
   const [showQuickCapture, setShowQuickCapture] = useState(false);
+  const [quickCaptureAutoStart, setQuickCaptureAutoStart] = useState(false);
   const [contextMenuPaths, setContextMenuPaths] = useState<string[] | null>(null);
 
   const queueRunningRef = useRef(false);
@@ -577,11 +578,28 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.shiftKey && e.code === "Space") {
         e.preventDefault();
+        setQuickCaptureAutoStart(true);
         setShowQuickCapture((v) => !v);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Poll native Rust «هی بنده» wake-word flag (near-zero cost atomic swap, zero AI calls)
+  useEffect(() => {
+    const id = window.setInterval(async () => {
+      try {
+        const hit = await CompassApi.pollWakeDetected();
+        if (hit) {
+          setQuickCaptureAutoStart(true);
+          setShowQuickCapture(true);
+        }
+      } catch {
+        // ignore
+      }
+    }, 350);
+    return () => window.clearInterval(id);
   }, []);
 
   // Cooldown countdown
@@ -2055,7 +2073,11 @@ export default function App() {
 
         <QuickCaptureModal
           open={showQuickCapture}
-          onClose={() => setShowQuickCapture(false)}
+          autoStartRecording={quickCaptureAutoStart}
+          onClose={() => {
+            setShowQuickCapture(false);
+            setQuickCaptureAutoStart(false);
+          }}
           onToast={showToast}
         />
 

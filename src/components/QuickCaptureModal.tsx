@@ -1,63 +1,58 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
+  ClipboardCopy,
+  Ear,
+  Inbox,
   Loader2,
   Mic,
-  Save,
   Square,
-  Upload,
   X,
 } from "lucide-react";
-import { CompassApi, Notebook } from "../lib/tauri_api";
+import { CompassApi } from "../lib/tauri_api";
 
 interface QuickCaptureModalProps {
   open: boolean;
+  autoStartRecording?: boolean;
   onClose: () => void;
   onToast: (msg: string) => void;
 }
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-export function QuickCaptureModal({ open, onClose, onToast }: QuickCaptureModalProps) {
-  const [notebooks, setNotebooks] = useState<Notebook[]>([]);
-  const [targetNbId, setTargetNbId] = useState<string>("");
-  const [title, setTitle] = useState("");
-  const [noteText, setNoteText] = useState("");
+/**
+ * Ultra-minimal Voxa-style floating popup («هی بنده»).
+ * Zero clutter: NO project picker, NO title field, NO extra forms.
+ * Every voice note goes straight to the Unified Inbox (NB-INBOX) so manual AI processing
+ * can later split multiple points across projects.
+ */
+export function QuickCaptureModal({
+  open,
+  autoStartRecording = false,
+  onClose,
+  onToast,
+}: QuickCaptureModalProps) {
   const [transcript, setTranscript] = useState("");
   const [audioPath, setAudioPath] = useState<string | null>(null);
-  const [imagePath, setImagePath] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [livePreview, setLivePreview] = useState("");
   const [saving, setSaving] = useState(false);
+  const [copiedFlag, setCopiedFlag] = useState(false);
+  const [wakeActive, setWakeActive] = useState(false);
   const pollRef = useRef<number | null>(null);
+  const startedRef = useRef(false);
 
-  useEffect(() => {
-    if (!open) return;
-    CompassApi.listNotebooks()
-      .then((list) => {
-        setNotebooks(list);
-        if (list.length > 0 && !targetNbId) setTargetNbId(list[0].id);
-      })
-      .catch(() => {});
-    return () => {
-      if (pollRef.current !== null) window.clearInterval(pollRef.current);
-    };
-  }, [open, targetNbId]);
-
-  if (!open) return null;
+  const stopPolling = () => {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  };
 
   const startRec = async () => {
     try {
       await CompassApi.startAsrLive();
       setIsRecording(true);
       setLivePreview("");
+      stopPolling();
       pollRef.current = window.setInterval(async () => {
         try {
           const tick = await CompassApi.pollAsrLive();
@@ -65,77 +60,97 @@ export function QuickCaptureModal({ open, onClose, onToast }: QuickCaptureModalP
         } catch {
           // ignore
         }
-      }, 450);
+      }, 320);
     } catch (e) {
-      onToast(`خطا در شروع ضبط آفلاین: ${String(e)}`);
+      onToast(`خطا در شروع ضبط: ${String(e)}`);
     }
   };
 
-  const stopRec = async () => {
-    if (pollRef.current !== null) {
-      window.clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
+  const stopRec = async (): Promise<{ text: string; path: string | null }> => {
+    stopPolling();
     try {
       const res = await CompassApi.stopAsrLive();
       setAudioPath(res.audio_path);
-      setTranscript((prev) => (prev.trim() ? `${prev.trim()}\n${res.transcript}` : res.transcript));
+      const merged = transcript.trim()
+        ? `${transcript.trim()} ${res.transcript}`.trim()
+        : res.transcript;
+      setTranscript(merged);
       setIsRecording(false);
       setLivePreview("");
+      return { text: merged, path: res.audio_path };
     } catch (e) {
       setIsRecording(false);
       onToast(`خطا در توقف ضبط: ${String(e)}`);
+      return { text: transcript, path: audioPath };
     }
   };
 
-  const pickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const b64 = await fileToBase64(file);
-      const saved = await CompassApi.saveMediaBase64({
-        kind: "image",
-        originalFilename: file.name,
-        base64Data: b64,
-      });
-      setImagePath(saved);
-      setImagePreview(b64);
-    } catch (err) {
-      onToast(`خطا در ذخیره تصویر: ${String(err)}`);
+  useEffect(() => {
+    if (!open) {
+      startedRef.current = false;
+      stopPolling();
+      return;
     }
-    e.target.value = "";
-  };
+    CompassApi.getWakeStatus().then(setWakeActive).catch(() => {});
+    if (autoStartRecording && !startedRef.current && !isRecording) {
+      startedRef.current = true;
+      void startRec();
+    }
+    return () => stopPolling();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, autoStartRecording]);
 
-  const handleSaveOffline = async () => {
-    const nbId = targetNbId || notebooks[0]?.id;
-    if (!nbId) {
-      onToast("دفترچه‌ای برای ذخیره یافت نشد.");
-      return;
-    }
-    if (!noteText.trim() && !transcript.trim() && !imagePath && !audioPath) {
-      onToast("متن، ویس یا اسکن دست‌نوشته وارد کنید.");
-      return;
-    }
+  if (!open) return null;
+
+  const displayText = isRecording
+    ? [transcript.trim(), livePreview.trim()].filter(Boolean).join(" ")
+    : transcript;
+
+  const handleSaveToInbox = async (andPasteToActive: boolean) => {
     setSaving(true);
     try {
-      const entryType = imagePath ? "COMPOSITE_SCAN" : audioPath ? "VOICE" : "TEXT";
-      await CompassApi.createNotebookEntry({
-        notebookId: nbId,
-        entryType,
-        title: title.trim() || "ثبت سریع («هی بنده»)",
-        textContent: noteText.trim(),
-        transcriptText: transcript.trim(),
-        imagePath,
-        audioPath,
+      let finalText = transcript.trim();
+      let finalPath = audioPath;
+      if (isRecording) {
+        const stopped = await stopRec();
+        finalText = stopped.text.trim();
+        finalPath = stopped.path;
+      }
+      if (!finalText) {
+        onToast("هنوز متنی ضبط نشده است.");
+        setSaving(false);
+        return;
+      }
+
+      // 1. Copy to OS clipboard immediately
+      try {
+        await navigator.clipboard.writeText(finalText);
+        setCopiedFlag(true);
+        window.setTimeout(() => setCopiedFlag(false), 1200);
+      } catch {
+        // ignore clipboard permission edge case
+      }
+
+      // 2. Always persist directly to Unified Inbox (NO project prompt!)
+      await CompassApi.saveInboxVoiceNote({
+        audioPath: finalPath,
+        transcriptText: finalText,
       });
-      setTitle("");
-      setNoteText("");
+
       setTranscript("");
       setAudioPath(null);
-      setImagePath(null);
-      setImagePreview(null);
-      onToast("ثبت سریع به‌صورت کاملاً آفلاین ذخیره شد (بدون اجرای AI).");
+      setLivePreview("");
       onClose();
+
+      if (andPasteToActive) {
+        // Wait briefly so OS focus returns to previous app (e.g., Telegram), then Ctrl+V
+        window.setTimeout(() => {
+          CompassApi.pasteToActiveWindow().catch(() => {});
+        }, 180);
+        onToast("در صندوق ورودی ذخیره و در پنجره فعال درج شد.");
+      } else {
+        onToast("در صندوق ورودی ذخیره و در کلیپ‌بورد کپی شد.");
+      }
     } catch (err) {
       onToast(`خطا در ذخیره: ${String(err)}`);
     } finally {
@@ -143,112 +158,135 @@ export function QuickCaptureModal({ open, onClose, onToast }: QuickCaptureModalP
     }
   };
 
+  const handleToggleWake = async () => {
+    try {
+      if (wakeActive) {
+        await CompassApi.stopWakeListener();
+        setWakeActive(false);
+        onToast("شنود پس‌زمینه «هی بنده» متوقف شد.");
+      } else {
+        await CompassApi.startWakeListener();
+        setWakeActive(true);
+        onToast("شنود آفلاین «هی بنده» فعال شد.");
+      }
+    } catch (err) {
+      onToast(`خطا در تغییر شنود «هی بنده»: ${String(err)}`);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" dir="rtl">
-      <div className="w-full max-w-lg rounded-2xl border border-indigo-400/35 bg-[#12141f] shadow-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
-          <div>
-            <div className="text-[13.5px] font-bold text-white flex items-center gap-2">
-              <Mic className="w-4 h-4 text-rose-400" />
-              <span>ثبت سریع «هی بنده» (آفلاین و بدون AI)</span>
-            </div>
-            <div className="text-[10px] text-white/45 mt-0.5">
-              کلید میانبر: <span className="font-mono">Ctrl + Shift + Space</span>
-            </div>
+    <div
+      className="fixed inset-x-0 bottom-8 z-50 flex justify-center px-4 pointer-events-none"
+      dir="rtl"
+    >
+      <div className="pointer-events-auto w-full max-w-[440px] rounded-[14px] bg-[#161618] border border-white/[0.11] shadow-2xl overflow-hidden">
+        {/* Minimal Top Strip */}
+        <div className="px-3.5 py-2 border-b border-white/[0.065] flex items-center justify-between gap-2 bg-[#111112]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                isRecording ? "bg-rose-500 animate-pulse" : "bg-white/35"
+              }`}
+            />
+            <span className="text-[12px] font-medium text-[#E4E4E7] truncate">
+              {isRecording ? "در حال گوش دادن..." : "هی بنده"}
+            </span>
+            <span className="text-[10.5px] text-[#63636B] font-mono hidden sm:inline">
+              → صندوق ورودی
+            </span>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-white/60">
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleToggleWake}
+              title={wakeActive ? "توقف شنود «هی بنده»" : "فعال‌سازی شنود پس‌زمینه «هی بنده»"}
+              className={`h-6 px-2 rounded-[6px] text-[10.5px] flex items-center gap-1 transition ${
+                wakeActive
+                  ? "bg-[#242427] text-[#E4E4E7] border border-white/[0.12]"
+                  : "text-[#63636B] hover:text-[#E4E4E7] hover:bg-[#1E1E20]"
+              }`}
+            >
+              <Ear className="w-3 h-3" strokeWidth={1.6} />
+              <span>{wakeActive ? "شنود فعال" : "شنود"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[#63636B] hover:text-[#E4E4E7] hover:bg-[#1E1E20] transition"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.6} />
+            </button>
+          </div>
         </div>
 
-        <div className="p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <label className="text-[11px] text-white/65 shrink-0">مقصد:</label>
-            <select
-              value={targetNbId}
-              onChange={(e) => setTargetNbId(e.target.value)}
-              className="flex-1 rounded-lg bg-black/35 border border-white/10 px-2.5 py-1.5 text-[11.5px] text-white outline-none"
-            >
-              {notebooks.map((nb) => (
-                <option key={nb.id} value={nb.id}>{nb.title}</option>
-              ))}
-            </select>
-          </div>
-
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="عنوان کوتاه (اختیاری)"
-            className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5 text-[12px] text-white outline-none"
+        {/* Live Transcript Body */}
+        <div className="p-3 space-y-2.5">
+          <textarea
+            value={displayText}
+            onChange={(e) => {
+              if (!isRecording) setTranscript(e.target.value);
+            }}
+            readOnly={isRecording}
+            rows={3}
+            placeholder="شروع به صحبت کنید یا روی دکمه میکروفون بزنید..."
+            className="w-full rounded-[10px] bg-[#0B0B0C] border border-white/[0.08] focus:border-white/[0.22] px-3 py-2 text-[13.5px] leading-[1.7] text-[#E4E4E7] placeholder:text-[#63636B] outline-none resize-none"
           />
 
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* Compact Action Row: Mic + Copy/Paste + Save to Inbox */}
+          <div className="flex items-center justify-between gap-2">
             {!isRecording ? (
               <button
                 type="button"
                 onClick={startRec}
-                className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-100 text-[11.5px] font-bold flex items-center gap-1.5"
+                className="w-9 h-9 rounded-full bg-[#F4F4F5] hover:bg-white text-[#0B0B0C] flex items-center justify-center transition shrink-0"
+                title="شروع ضبط صدا"
               >
-                <Mic className="w-4 h-4" />
-                <span>شروع ضبط صدا (mab_asr)</span>
+                <Mic className="w-4 h-4" strokeWidth={1.8} />
               </button>
             ) : (
               <button
                 type="button"
-                onClick={stopRec}
-                className="px-3 py-2 rounded-xl bg-rose-600 text-white text-[11.5px] font-bold flex items-center gap-1.5 animate-pulse"
+                onClick={() => void stopRec()}
+                className="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center transition shrink-0 animate-pulse"
+                title="توقف ضبط"
               >
-                <Square className="w-3.5 h-3.5" />
-                <span>توقف ضبط</span>
+                <Square className="w-3.5 h-3.5" strokeWidth={2} />
               </button>
             )}
 
-            <label className="cursor-pointer px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11.5px] text-white/85 flex items-center gap-1.5">
-              <Upload className="w-3.5 h-3.5 text-cyan-300" />
-              <span>{imagePath ? "تصویر پیوست شد" : "اسکن دست‌نوشته"}</span>
-              <input type="file" accept="image/*" className="hidden" onChange={pickImage} />
-            </label>
-          </div>
+            <div className="flex items-center gap-1.5 flex-1 justify-end">
+              <button
+                type="button"
+                disabled={saving || !displayText.trim()}
+                onClick={() => void handleSaveToInbox(false)}
+                className="h-8 px-2.5 rounded-[8px] bg-[#242427] hover:bg-[#2C2C30] border border-white/[0.09] text-[#E4E4E7] text-[11.5px] font-medium flex items-center gap-1.5 transition disabled:opacity-35"
+                title="ذخیره آفلاین در صندوق ورودی و کپی متن"
+              >
+                {copiedFlag ? (
+                  <Check className="w-3.5 h-3.5" strokeWidth={1.8} />
+                ) : (
+                  <Inbox className="w-3.5 h-3.5 text-white/65" strokeWidth={1.6} />
+                )}
+                <span>ذخیره در صندوق</span>
+              </button>
 
-          {isRecording && livePreview && (
-            <div className="rounded-lg bg-rose-950/35 border border-rose-400/30 p-2 text-[11.5px] text-rose-100">
-              {livePreview}
+              <button
+                type="button"
+                disabled={saving || !displayText.trim()}
+                onClick={() => void handleSaveToInbox(true)}
+                className="h-8 px-3 rounded-[8px] bg-[#F4F4F5] hover:bg-white text-[#0B0B0C] text-[11.5px] font-semibold flex items-center gap-1.5 transition disabled:opacity-35"
+                title="ذخیره در صندوق ورودی + کپی و درج خودکار در فیلد تایپ باز (مثل تلگرام)"
+              >
+                {saving ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ClipboardCopy className="w-3.5 h-3.5" strokeWidth={1.8} />
+                )}
+                <span>کپی و درج در متن باز</span>
+              </button>
             </div>
-          )}
-
-          {imagePreview && (
-            <img src={imagePreview} alt="scan" className="h-20 rounded-lg border border-white/15 object-cover" />
-          )}
-
-          <textarea
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            rows={2}
-            placeholder="متن تبدیل‌شده از صوت..."
-            className="w-full rounded-lg bg-emerald-950/20 border border-emerald-500/30 px-2.5 py-1.5 text-[11.5px] text-emerald-100 outline-none"
-          />
-
-          <textarea
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-            rows={2}
-            placeholder="یادداشت متنی فوری..."
-            className="w-full rounded-lg bg-black/30 border border-white/10 px-2.5 py-1.5 text-[11.5px] text-white outline-none"
-          />
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose} className="px-3 py-1.5 text-[11.5px] text-white/60">
-              بستن
-            </button>
-            <button
-              type="button"
-              disabled={saving || isRecording}
-              onClick={handleSaveOffline}
-              className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-bold flex items-center gap-1.5 disabled:opacity-40"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              <span>ذخیره آفلاین</span>
-            </button>
           </div>
         </div>
       </div>

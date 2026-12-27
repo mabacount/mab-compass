@@ -165,38 +165,39 @@ interface AntigravityRightCanvasProps {
   onSaveSettings: (override?: AppSettings) => void;
 }
 
-function getTabIcon(tab: CanvasTab) {
+function getTabIcon(tab: CanvasTab, active?: boolean) {
+  const cls = `w-3.5 h-3.5 shrink-0 ${active ? "text-white/90" : "text-white/50"}`;
   switch (tab.kind) {
     case "PROJECTS_STUDIO":
-      return <FolderGit2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
+      return <FolderGit2 className={cls} strokeWidth={1.6} />;
     case "PATH_AHEAD":
-      return <Compass className="w-3.5 h-3.5 text-blue-400 shrink-0" />;
+      return <Compass className={cls} strokeWidth={1.6} />;
     case "METHODS_BPMN":
-      return <Workflow className="w-3.5 h-3.5 text-purple-400 shrink-0" />;
+      return <Workflow className={cls} strokeWidth={1.6} />;
     case "WBS":
-      return <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
+      return <Layers className={cls} strokeWidth={1.6} />;
     case "KNOWLEDGE_ARCHIVE":
-      return <FolderArchive className="w-3.5 h-3.5 text-amber-400 shrink-0" />;
+      return <FolderArchive className={cls} strokeWidth={1.6} />;
     case "NOTEBOOKS":
-      return <BookOpen className="w-3.5 h-3.5 text-indigo-300 shrink-0" />;
+      return <BookOpen className={cls} strokeWidth={1.6} />;
     case "ITEM_CATALOG":
-      return <Shirt className="w-3.5 h-3.5 text-violet-300 shrink-0" />;
+      return <Shirt className={cls} strokeWidth={1.6} />;
     case "VAULT_SORT":
-      return <FolderArchive className="w-3.5 h-3.5 text-amber-300 shrink-0" />;
+      return <FolderArchive className={cls} strokeWidth={1.6} />;
     case "CALENDAR":
-      return <CalendarDays className="w-3.5 h-3.5 text-indigo-400 shrink-0" />;
+      return <CalendarDays className={cls} strokeWidth={1.6} />;
     case "ECOSYSTEM_CARDS":
-      return <Brain className="w-3.5 h-3.5 text-cyan-400 shrink-0" />;
+      return <Brain className={cls} strokeWidth={1.6} />;
     case "SETTINGS":
-      return <Settings className="w-3.5 h-3.5 text-white/70 shrink-0" />;
+      return <Settings className={cls} strokeWidth={1.6} />;
     case "LOGS":
-      return <Terminal className="w-3.5 h-3.5 text-blue-400 shrink-0" />;
+      return <Terminal className={cls} strokeWidth={1.6} />;
     default:
       return tab.artifact?.artifact_type === "METHOD_PLAYBOOK" ||
         tab.artifact?.artifact_type === "WORK_LINE" ? (
-        <Workflow className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+        <Workflow className={cls} strokeWidth={1.6} />
       ) : (
-        <FileText className="w-3.5 h-3.5 text-white/75 shrink-0" />
+        <FileText className={cls} strokeWidth={1.6} />
       );
   }
 }
@@ -278,8 +279,8 @@ export function AntigravityRightCanvas({
   };
 
   return (
-    <section className="flex flex-col h-full min-h-0 min-w-0 bg-[#0E0F12] overflow-hidden">
-      {/* Antigravity Multi-Tab Strip (supports horizontal scroll, drag-to-reorder, & floating window drag) */}
+    <section className="flex flex-col h-full min-h-0 min-w-0 bg-[#111112] border-l border-white/[0.065] overflow-hidden">
+      {/* Antigravity Multi-Tab Strip (36px true-neutral chrome) */}
       <div
         dir="ltr"
         onMouseDown={(e) => {
@@ -291,7 +292,7 @@ export function AntigravityRightCanvas({
             onStartFloatingDrag(e);
           }
         }}
-        className={`h-[38px] bg-[#121317] border-b border-white/[0.07] flex items-center justify-between pl-1.5 pr-2 shrink-0 select-none relative ${
+        className={`h-[36px] bg-[#111112] border-b border-white/[0.065] flex items-center justify-between pl-1.5 pr-2 shrink-0 select-none relative ${
           isFloating ? "cursor-move" : ""
         }`}
       >
@@ -302,7 +303,7 @@ export function AntigravityRightCanvas({
             title="بکشید برای جابجایی پنجره بوم"
             className="p-1 mr-0.5 rounded text-white/30 hover:text-white/75 cursor-grab active:cursor-grabbing shrink-0 hidden sm:inline-flex"
           >
-            <GripVertical className="w-3.5 h-3.5" />
+            <GripVertical className="w-3.5 h-3.5" strokeWidth={1.6} />
           </span>
         )}
         {/* Scrollable Tabs */}
@@ -323,11 +324,11 @@ export function AntigravityRightCanvas({
                 onClick={() => onSelectTab(tab.id)}
                 className={`group h-full px-3 flex items-center gap-2 text-[12px] cursor-pointer border-r border-white/[0.05] transition shrink-0 max-w-[210px] ${
                   isActive
-                    ? "bg-[#0E0F12] text-white font-medium border-t-2 border-t-blue-500/80"
-                    : "text-[#8E93A2] hover:bg-white/[0.04] hover:text-white border-t-2 border-t-transparent"
+                    ? "bg-[#242427] text-[#E4E4E7] font-medium"
+                    : "text-[#A1A1AA] hover:bg-[#1E1E20] hover:text-[#E4E4E7]"
                 }`}
               >
-                {getTabIcon(tab)}
+                {getTabIcon(tab, isActive)}
                 <span dir="auto" className="truncate">
                   {tab.title}
                 </span>
@@ -367,7 +368,7 @@ export function AntigravityRightCanvas({
                 />
                 <div
                   dir="rtl"
-                  className="absolute top-full right-0 mt-1 w-56 rounded-xl bg-[#1A1B22] border border-white/[0.1] shadow-2xl z-50 p-1 space-y-0.5"
+                  className="absolute top-full right-0 mt-1 w-56 rounded-[10px] bg-[#1C1C1F] border border-white/[0.10] shadow-2xl z-50 p-1 space-y-0.5"
                 >
                   {(
                     [
@@ -375,6 +376,9 @@ export function AntigravityRightCanvas({
                       { id: "PROJECTS_STUDIO", label: "استودیو و ادغام پروژه‌ها", icon: FolderGit2 },
                       { id: "METHODS_BPMN", label: "متدها و نقشه BPMN 2.0", icon: Workflow },
                       { id: "WBS", label: "ساختار WBS و لاین‌ها", icon: Layers },
+                      { id: "NOTEBOOKS", label: "دفترچه‌ها و صندوق ورودی", icon: BookOpen },
+                      { id: "ITEM_CATALOG", label: "آیتم‌ها و کمد لباس", icon: Shirt },
+                      { id: "VAULT_SORT", label: "مرتب‌سازی Mab-Vault", icon: FolderArchive },
                       {
                         id: "KNOWLEDGE_ARCHIVE",
                         label: "اسناد و بازپردازش حافظه",

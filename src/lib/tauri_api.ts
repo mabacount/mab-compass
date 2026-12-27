@@ -942,6 +942,16 @@ export const CompassApi = {
     invoke<string>("cmd_asr_start_live", { preferredModel: preferredModel ?? null }),
   pollAsrLive: () => invoke<LiveTranscriptTick>("cmd_asr_poll_live"),
   stopAsrLive: () => invoke<LiveRecordingResult>("cmd_asr_stop_live"),
+  getWakeStatus: () => invoke<boolean>("cmd_asr_wake_status"),
+  startWakeListener: () => invoke<void>("cmd_asr_wake_start"),
+  stopWakeListener: () => invoke<void>("cmd_asr_wake_stop"),
+  pollWakeDetected: () => invoke<boolean>("cmd_asr_wake_poll"),
+  saveInboxVoiceNote: (params: { audioPath?: string | null; transcriptText: string }) =>
+    invoke<NotebookEntry>("cmd_save_inbox_voice_note", {
+      audioPath: params.audioPath ?? null,
+      transcriptText: params.transcriptText,
+    }),
+  pasteToActiveWindow: () => invoke<void>("cmd_paste_to_active_window"),
   listAsrJobs: () => invoke<AsrJob[]>("cmd_asr_list_jobs"),
   transcribeLongAudio: (params: {
     audioPath: string;

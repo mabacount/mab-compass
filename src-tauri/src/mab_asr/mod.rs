@@ -1,5 +1,7 @@
 pub mod live;
 pub mod long_audio;
+pub mod paste;
+pub mod wake;
 
 use crate::models::AsrStatus;
 use flate2::read::GzDecoder;
