@@ -472,6 +472,131 @@ pub fn init_database(db_path: &Path, default_vault_root: &Path) -> Result<Connec
         );
         CREATE INDEX IF NOT EXISTS idx_calendar_events_date ON calendar_events(event_date);
         CREATE INDEX IF NOT EXISTS idx_calendar_events_project ON calendar_events(project_id);
+
+        -- v5.0: Notebooks & Composite Knowledge Store (sync-ready for Android)
+        CREATE TABLE IF NOT EXISTS notebooks (
+            id TEXT PRIMARY KEY,
+            project_id TEXT,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            color_hex TEXT NOT NULL DEFAULT '#6366F1',
+            icon TEXT NOT NULL DEFAULT 'notebook',
+            sync_version INTEGER NOT NULL DEFAULT 1,
+            device_id TEXT NOT NULL DEFAULT 'desktop',
+            deleted_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_notebooks_project ON notebooks(project_id);
+
+        CREATE TABLE IF NOT EXISTS notebook_entries (
+            id TEXT PRIMARY KEY,
+            notebook_id TEXT NOT NULL REFERENCES notebooks(id) ON DELETE CASCADE,
+            entry_type TEXT NOT NULL DEFAULT 'TEXT', -- TEXT | VOICE | COMPOSITE_SCAN | FILE
+            title TEXT NOT NULL DEFAULT '',
+            text_content TEXT NOT NULL DEFAULT '',
+            transcript_text TEXT NOT NULL DEFAULT '',
+            image_path TEXT,
+            audio_path TEXT,
+            ai_status TEXT NOT NULL DEFAULT 'LOCAL_ONLY', -- LOCAL_ONLY | QUEUED | PROCESSED | FAILED
+            ai_summary TEXT NOT NULL DEFAULT '',
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            sync_version INTEGER NOT NULL DEFAULT 1,
+            device_id TEXT NOT NULL DEFAULT 'desktop',
+            deleted_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_notebook_entries_nb ON notebook_entries(notebook_id);
+        CREATE INDEX IF NOT EXISTS idx_notebook_entries_status ON notebook_entries(ai_status);
+
+        CREATE VIRTUAL TABLE IF NOT EXISTS notebook_entries_fts USING fts5(
+            entry_id UNINDEXED,
+            notebook_id UNINDEXED,
+            title,
+            text_content,
+            transcript_text
+        );
+
+        -- v5.0: Visual Personal Item Catalog (e.g. Wardrobe / کمد لباس)
+        CREATE TABLE IF NOT EXISTS item_collections (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            schema_hint_json TEXT NOT NULL DEFAULT '{}',
+            color_hex TEXT NOT NULL DEFAULT '#10B981',
+            sync_version INTEGER NOT NULL DEFAULT 1,
+            device_id TEXT NOT NULL DEFAULT 'desktop',
+            deleted_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS catalog_items (
+            id TEXT PRIMARY KEY,
+            collection_id TEXT NOT NULL REFERENCES item_collections(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            image_path TEXT,
+            audio_path TEXT,
+            raw_note TEXT NOT NULL DEFAULT '',
+            transcript_text TEXT NOT NULL DEFAULT '',
+            category TEXT NOT NULL DEFAULT 'GENERAL',
+            attributes_json TEXT NOT NULL DEFAULT '{}',
+            ai_status TEXT NOT NULL DEFAULT 'LOCAL_ONLY', -- LOCAL_ONLY | QUEUED | PROCESSED | FAILED
+            sync_version INTEGER NOT NULL DEFAULT 1,
+            device_id TEXT NOT NULL DEFAULT 'desktop',
+            deleted_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_items_col ON catalog_items(collection_id);
+
+        -- v5.0: Native Rust mab_asr Long-Audio Checkpoints (Resume Support)
+        CREATE TABLE IF NOT EXISTS asr_jobs (
+            id TEXT PRIMARY KEY,
+            source_audio_path TEXT NOT NULL,
+            duration_ms INTEGER NOT NULL DEFAULT 0,
+            processed_ms INTEGER NOT NULL DEFAULT 0,
+            total_segments INTEGER NOT NULL DEFAULT 0,
+            completed_segments INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'PENDING', -- PENDING | RUNNING | PAUSED | COMPLETED | FAILED
+            model_name TEXT NOT NULL DEFAULT '',
+            last_error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS asr_transcript_segments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL REFERENCES asr_jobs(id) ON DELETE CASCADE,
+            segment_index INTEGER NOT NULL,
+            start_ms INTEGER NOT NULL,
+            end_ms INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(job_id, segment_index)
+        );
+        CREATE INDEX IF NOT EXISTS idx_asr_segments_job ON asr_transcript_segments(job_id);
+
+        -- v5.0: Mab-Vault Context-Menu Sort Packages (Voice + Full Paths -> Archive + .md Index)
+        CREATE TABLE IF NOT EXISTS vault_sort_packages (
+            id TEXT PRIMARY KEY,
+            file_paths_json TEXT NOT NULL DEFAULT '[]',
+            audio_path TEXT,
+            transcript_text TEXT NOT NULL DEFAULT '',
+            user_note TEXT NOT NULL DEFAULT '',
+            target_archive_dir TEXT,
+            index_md_path TEXT,
+            notebook_id TEXT,
+            status TEXT NOT NULL DEFAULT 'LOCAL_ONLY', -- LOCAL_ONLY | QUEUED | SORTED | FAILED
+            ai_summary TEXT NOT NULL DEFAULT '',
+            last_error TEXT,
+            sync_version INTEGER NOT NULL DEFAULT 1,
+            device_id TEXT NOT NULL DEFAULT 'desktop',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_vault_sort_status ON vault_sort_packages(status);
         ",
     )?;
 

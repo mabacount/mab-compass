@@ -253,18 +253,16 @@ export function PendingQueueBanner({
 
         {/* Action Controls */}
         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-          <button
-            type="button"
-            onClick={() => onToggleAutoQueue(!autoQueueEnabled)}
-            className={`px-2 py-1 rounded-lg text-[10.5px] border transition ${
+          <span
+            className={`px-2 py-1 rounded-lg text-[10.5px] border font-medium ${
               autoQueueEnabled
-                ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
-                : "bg-white/[0.05] border-white/10 text-white/55"
+                ? "bg-amber-500/15 border-amber-400/35 text-amber-200"
+                : "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
             }`}
-            title="پردازش خودکار صف هنگام اتصال مدل"
+            title="هیچ پردازش هوش مصنوعی به‌صورت خودکار هنگام باز کردن اپ یا ثبت یادداشت اجرا نمی‌شود"
           >
-            {autoQueueEnabled ? "خودکار: روشن" : "خودکار: خاموش"}
-          </button>
+            {autoQueueEnabled ? "حالت خودکار (غیرتوصیه‌شده)" : "قفل دستی فعال (آفلاین)"}
+          </span>
 
           {backgroundItems.length > 0 && (
             <button
@@ -283,10 +281,19 @@ export function PendingQueueBanner({
             type="button"
             disabled={isProcessingQueue}
             onClick={onProcessNowAll}
-            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10.5px] font-semibold flex items-center gap-1 disabled:opacity-40"
+            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 shadow-sm shadow-blue-900/40"
           >
-            {isProcessingQueue ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />}
-            <span>اجرای کامل صف</span>
+            {isProcessingQueue ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+            <span>شروع ارسال صف هوش مصنوعی</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleAutoQueue(!autoQueueEnabled)}
+            className="px-2 py-1 rounded-lg text-[10px] border bg-white/[0.04] border-white/10 text-white/50 hover:text-white/80 transition"
+            title="قفل پیش‌فرض صف همیشه خاموش است تا CPU/GPU/CLI بی‌دلیل درگیر نشود"
+          >
+            {autoQueueEnabled ? "قفل کن" : "تغییر"}
           </button>
 
           <button

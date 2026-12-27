@@ -37,6 +37,8 @@ import {
   ManualTaskPayload,
   TaskAssignPayload,
 } from "./components/TaskModal";
+import { QuickCaptureModal } from "./components/QuickCaptureModal";
+import { VaultContextSortView } from "./components/VaultContextSortModal";
 import { addAppLog } from "./lib/logStore";
 
 const BUILTIN_TAB_TITLES: Record<BuiltinCanvasViewId, string> = {
@@ -44,6 +46,9 @@ const BUILTIN_TAB_TITLES: Record<BuiltinCanvasViewId, string> = {
   METHODS_BPMN: "متدها و BPMN 2.0",
   WBS: "ساختار WBS و لاین‌ها",
   KNOWLEDGE_ARCHIVE: "اسناد و بازپردازش",
+  NOTEBOOKS: "دفترچه‌ها (دانش محلی)",
+  ITEM_CATALOG: "آیتم‌ها و کمد لباس",
+  VAULT_SORT: "مرتب‌سازی Mab-Vault",
   CALENDAR: "تقویم و رویدادها",
   ECOSYSTEM_CARDS: "اهداف و کارت‌ها",
   PROJECTS_STUDIO: "استودیو و ساماندهی پروژه‌ها",
@@ -194,13 +199,18 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // LLM Connection & Chronological Pending Queue State
+  // CRITICAL: Default autoQueueEnabled = false so NO local LLM / Antigravity CLI runs automatically.
   const [connectionStatus, setConnectionStatus] = useState<LlmConnectionStatus | null>(null);
   const [isCheckingConnection, setIsCheckingConnection] = useState(false);
-  const [autoQueueEnabled, setAutoQueueEnabled] = useState(true);
+  const [autoQueueEnabled, setAutoQueueEnabled] = useState(false);
   const [isProcessingQueue, setIsProcessingQueue] = useState(false);
   const [processingQueueId, setProcessingQueueId] = useState<number | null>(null);
   const [cooldownUntil, setCooldownUntil] = useState<number>(0);
   const [cooldownSecondsLeft, setCooldownSecondsLeft] = useState<number>(0);
+
+  // v5.0: Quick Capture («هی بنده») & Windows Explorer Context-Menu Sort Modal
+  const [showQuickCapture, setShowQuickCapture] = useState(false);
+  const [contextMenuPaths, setContextMenuPaths] = useState<string[] | null>(null);
 
   const queueRunningRef = useRef(false);
   const autoQueueRef = useRef(autoQueueEnabled);
@@ -534,26 +544,45 @@ export default function App() {
     }
   }, [isCanvasFloating, isFloatInteracting, floatingRect]);
 
-  // Initial load + queue scan + LLM check
+  // Initial load + offline queue scan ONLY (NO automatic LLM/CLI check or drain on startup!)
   useEffect(() => {
     (async () => {
       try {
         const d = await CompassApi.scanUnprocessedQueue();
         setDash(d);
         setSettingsForm(d.settings);
-        void refreshConnection();
       } catch (e) {
         try {
           const fallback = await CompassApi.getDashboard();
           setDash(fallback);
           setSettingsForm(fallback.settings);
-          void refreshConnection();
         } catch (err2) {
           showToast(`خطا در بارگذاری داشبورد: ${String(err2 ?? e)}`);
         }
       }
+      // Check if launched via Windows File Explorer Right-Click (--context-menu)
+      try {
+        const pending = await CompassApi.getPendingContextMenuFiles(true);
+        if (pending && pending.length > 0) {
+          setContextMenuPaths(pending);
+        }
+      } catch {
+        // non-desktop build or empty
+      }
     })();
-  }, [refreshConnection, showToast]);
+  }, [showToast]);
+
+  // Global keyboard shortcut for Quick Capture («هی بنده»): Ctrl + Shift + Space
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.code === "Space") {
+        e.preventDefault();
+        setShowQuickCapture((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Cooldown countdown
   useEffect(() => {
@@ -777,6 +806,12 @@ export default function App() {
       );
       setDash(committed.dashboard);
 
+      // CRITICAL Manual AI Queue Lock: save offline in queue without triggering LLM/CLI automatically!
+      if (!autoQueueRef.current) {
+        showToast("پیام آفلاین ذخیره و در صف قرار گرفت. برای اجرا دکمه «شروع ارسال صف هوش مصنوعی» را بزنید.");
+        return;
+      }
+
       const outcome = await CompassApi.runAssistantTurn({
         channel: activeChatChannel,
         sessionId: committed.session_id,
@@ -827,6 +862,10 @@ export default function App() {
           });
           setDash(committed.dashboard);
           succeeded += 1;
+
+          if (!autoQueueRef.current) {
+            continue;
+          }
 
           const outcome = await CompassApi.runFileAssistantTurn({
             channel: activeChatChannel,
@@ -1153,6 +1192,10 @@ export default function App() {
         setDash(committed.dashboard);
         succeeded += 1;
 
+        if (!autoQueueRef.current) {
+          continue;
+        }
+
         const outcome = await CompassApi.runFileAssistantTurn({
           channel: "VAULT",
           sessionId: committed.session_id,
@@ -1206,6 +1249,12 @@ export default function App() {
         content,
       });
       setDash(committed.dashboard);
+
+      if (!autoQueueRef.current) {
+        setDocQueueStatus(null);
+        showToast("سند آفلاین ذخیره و در صف قرار گرفت. برای اجرا دکمه «شروع ارسال صف هوش مصنوعی» را بزنید.");
+        return;
+      }
 
       const outcome = await CompassApi.runFileAssistantTurn({
         channel: "VAULT",
@@ -1704,6 +1753,7 @@ export default function App() {
                   onNewConversation={() =>
                     void handleCreateChatSession("GLOBAL", activeChatChannel)
                   }
+                  onOpenQuickCapture={() => setShowQuickCapture(true)}
                   onOpenBuiltinView={openBuiltinView}
                   onSwitchProject={(pid) => void handleSwitchProject(pid)}
                   onOpenNewProject={(parentId) => {
@@ -2002,6 +2052,21 @@ export default function App() {
           onCreate={handleCreateManualTask}
           onAssign={handleAssignTaskGrouping}
         />
+
+        <QuickCaptureModal
+          open={showQuickCapture}
+          onClose={() => setShowQuickCapture(false)}
+          onToast={showToast}
+        />
+
+        {contextMenuPaths && contextMenuPaths.length > 0 && (
+          <VaultContextSortView
+            isModal
+            initialPaths={contextMenuPaths}
+            onClose={() => setContextMenuPaths(null)}
+            onToast={showToast}
+          />
+        )}
       </div>
 
       {/* Toast Notification */}

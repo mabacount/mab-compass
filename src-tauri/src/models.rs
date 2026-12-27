@@ -1243,6 +1243,187 @@ pub struct UndoSnapshot {
     pub max_log_id: i64,
 }
 
+// ============================================================================
+// v5.0: Notebooks, Composite Entries, Visual Item Catalog, ASR & Mab-Vault
+// (Platform-independent data contracts ready for Android Wi-Fi LAN sync)
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct Notebook {
+    pub id: String,
+    pub project_id: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default = "default_nb_color")]
+    pub color_hex: String,
+    #[serde(default = "default_nb_icon")]
+    pub icon: String,
+    #[serde(default)]
+    pub entry_count: i64,
+    #[serde(default = "default_sync_ver")]
+    pub sync_version: i64,
+    #[serde(default = "default_device_id")]
+    pub device_id: String,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+fn default_nb_color() -> String { "#6366F1".to_string() }
+fn default_nb_icon() -> String { "notebook".to_string() }
+fn default_sync_ver() -> i64 { 1 }
+fn default_device_id() -> String { "desktop".to_string() }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct NotebookEntry {
+    pub id: String,
+    pub notebook_id: String,
+    pub entry_type: String, // "TEXT" | "VOICE" | "COMPOSITE_SCAN" | "FILE"
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub text_content: String,
+    #[serde(default)]
+    pub transcript_text: String,
+    pub image_path: Option<String>,
+    pub audio_path: Option<String>,
+    #[serde(default = "default_ai_local")]
+    pub ai_status: String, // "LOCAL_ONLY" | "QUEUED" | "PROCESSED" | "FAILED"
+    #[serde(default)]
+    pub ai_summary: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default = "default_sync_ver")]
+    pub sync_version: i64,
+    #[serde(default = "default_device_id")]
+    pub device_id: String,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+fn default_ai_local() -> String { "LOCAL_ONLY".to_string() }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ItemCollection {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub schema_hint_json: String,
+    #[serde(default = "default_col_color")]
+    pub color_hex: String,
+    #[serde(default)]
+    pub item_count: i64,
+    #[serde(default = "default_sync_ver")]
+    pub sync_version: i64,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+fn default_col_color() -> String { "#10B981".to_string() }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CatalogItem {
+    pub id: String,
+    pub collection_id: String,
+    pub title: String,
+    pub image_path: Option<String>,
+    pub audio_path: Option<String>,
+    #[serde(default)]
+    pub raw_note: String,
+    #[serde(default)]
+    pub transcript_text: String,
+    #[serde(default = "default_item_cat")]
+    pub category: String,
+    #[serde(default)]
+    pub attributes_json: String,
+    #[serde(default = "default_ai_local")]
+    pub ai_status: String,
+    #[serde(default = "default_sync_ver")]
+    pub sync_version: i64,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+fn default_item_cat() -> String { "GENERAL".to_string() }
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AsrJob {
+    pub id: String,
+    pub source_audio_path: String,
+    pub duration_ms: i64,
+    pub processed_ms: i64,
+    pub total_segments: i64,
+    pub completed_segments: i64,
+    pub status: String,
+    pub model_name: String,
+    pub last_error: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AsrSegment {
+    pub segment_index: i64,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AsrStatus {
+    pub models_dir: String,
+    pub active_asr_model: Option<String>,
+    pub active_vad_model: Option<String>,
+    pub available_models: Vec<String>,
+    pub voxa_models_detected: bool,
+    pub is_live_recording: bool,
+    pub ready: bool,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct VaultSortPackage {
+    pub id: String,
+    #[serde(default)]
+    pub file_paths: Vec<String>,
+    pub audio_path: Option<String>,
+    #[serde(default)]
+    pub transcript_text: String,
+    #[serde(default)]
+    pub user_note: String,
+    pub target_archive_dir: Option<String>,
+    pub index_md_path: Option<String>,
+    pub notebook_id: Option<String>,
+    #[serde(default = "default_ai_local")]
+    pub status: String,
+    #[serde(default)]
+    pub ai_summary: String,
+    pub last_error: Option<String>,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct VaultSortResult {
+    pub package: VaultSortPackage,
+    pub moved_count: usize,
+    pub parked_duplicates: usize,
+    pub index_md_path: String,
+    pub warnings: Vec<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

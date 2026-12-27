@@ -4918,6 +4918,662 @@ pub fn query_tasks_by_context(
     Ok(result)
 }
 
+// =========================================================================
+// v5.0: Notebooks & Composite Knowledge Store (sync-ready for Android)
+// =========================================================================
+
+pub fn seed_default_notebooks_if_empty(conn: &Connection) -> Result<()> {
+    let cnt: i64 = conn
+        .query_row("SELECT COUNT(*) FROM notebooks WHERE deleted_at IS NULL", [], |r| r.get(0))
+        .unwrap_or(0);
+    if cnt > 0 {
+        return Ok(());
+    }
+    let now = Local::now().to_rfc3339();
+    let defaults = [
+        ("NB-GERDALO", "گردالو", "دفترچه یادداشت‌ها، اسکن‌ها و ایده‌های پروژه گردالو", "#6366F1", "notebook"),
+        ("NB-ZIGHOOSH", "زیگهوش", "دفترچه یادداشت‌ها، مستندات و جلسات زیگهوش", "#0EA5E9", "sparkles"),
+        ("NB-MABOS", "MabOS", "دفترچه مرکزی معماری، تصمیمات و ابزارهای MabOS", "#10B981", "cpu"),
+    ];
+    for (id, title, desc, color, icon) in defaults {
+        conn.execute(
+            "INSERT OR IGNORE INTO notebooks (id, project_id, title, description, color_hex, icon, sync_version, device_id, created_at, updated_at)
+             VALUES (?1, NULL, ?2, ?3, ?4, ?5, 1, 'desktop', ?6, ?6)",
+            params![id, title, desc, color, icon, now],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn list_notebooks(conn: &Connection) -> Result<Vec<Notebook>> {
+    let _ = seed_default_notebooks_if_empty(conn);
+    let mut stmt = conn.prepare(
+        "SELECT n.id, n.project_id, n.title, n.description, n.color_hex, n.icon,
+                (SELECT COUNT(*) FROM notebook_entries e WHERE e.notebook_id = n.id AND e.deleted_at IS NULL) AS entry_count,
+                n.sync_version, n.device_id, n.created_at, n.updated_at
+         FROM notebooks n
+         WHERE n.deleted_at IS NULL
+         ORDER BY n.updated_at DESC, n.title ASC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(Notebook {
+            id: r.get(0)?,
+            project_id: r.get(1)?,
+            title: r.get(2)?,
+            description: r.get(3)?,
+            color_hex: r.get(4)?,
+            icon: r.get(5)?,
+            entry_count: r.get(6)?,
+            sync_version: r.get(7)?,
+            device_id: r.get(8)?,
+            created_at: r.get(9)?,
+            updated_at: r.get(10)?,
+        })
+    })?;
+    Ok(rows.filter_map(|r| r.ok()).collect())
+}
+
+pub fn upsert_notebook(
+    conn: &Connection,
+    id: Option<&str>,
+    project_id: Option<&str>,
+    title: &str,
+    description: &str,
+    color_hex: Option<&str>,
+    icon: Option<&str>,
+) -> Result<Notebook> {
+    let now = Local::now().to_rfc3339();
+    let nb_id = id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("NB-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()));
+    let color = color_hex.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("#6366F1");
+    let ic = icon.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("notebook");
+    let pid = project_id.map(str::trim).filter(|s| !s.is_empty());
+
+    let exists: i64 = conn
+        .query_row("SELECT COUNT(*) FROM notebooks WHERE id = ?1", params![nb_id], |r| r.get(0))
+        .unwrap_or(0);
+    if exists > 0 {
+        conn.execute(
+            "UPDATE notebooks SET project_id = ?2, title = ?3, description = ?4, color_hex = ?5, icon = ?6,
+                    sync_version = sync_version + 1, deleted_at = NULL, updated_at = ?7
+             WHERE id = ?1",
+            params![nb_id, pid, title.trim(), description.trim(), color, ic, now],
+        )?;
+    } else {
+        conn.execute(
+            "INSERT INTO notebooks (id, project_id, title, description, color_hex, icon, sync_version, device_id, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, 'desktop', ?7, ?7)",
+            params![nb_id, pid, title.trim(), description.trim(), color, ic, now],
+        )?;
+    }
+    conn.query_row(
+        "SELECT n.id, n.project_id, n.title, n.description, n.color_hex, n.icon,
+                (SELECT COUNT(*) FROM notebook_entries e WHERE e.notebook_id = n.id AND e.deleted_at IS NULL),
+                n.sync_version, n.device_id, n.created_at, n.updated_at
+         FROM notebooks n WHERE n.id = ?1",
+        params![nb_id],
+        |r| {
+            Ok(Notebook {
+                id: r.get(0)?,
+                project_id: r.get(1)?,
+                title: r.get(2)?,
+                description: r.get(3)?,
+                color_hex: r.get(4)?,
+                icon: r.get(5)?,
+                entry_count: r.get(6)?,
+                sync_version: r.get(7)?,
+                device_id: r.get(8)?,
+                created_at: r.get(9)?,
+                updated_at: r.get(10)?,
+            })
+        },
+    )
+}
+
+pub fn delete_notebook(conn: &Connection, notebook_id: &str) -> Result<()> {
+    let now = Local::now().to_rfc3339();
+    conn.execute(
+        "UPDATE notebooks SET deleted_at = ?2, sync_version = sync_version + 1, updated_at = ?2 WHERE id = ?1",
+        params![notebook_id, now],
+    )?;
+    conn.execute(
+        "UPDATE notebook_entries SET deleted_at = ?2, sync_version = sync_version + 1, updated_at = ?2 WHERE notebook_id = ?1",
+        params![notebook_id, now],
+    )?;
+    Ok(())
+}
+
+pub fn list_notebook_entries(conn: &Connection, notebook_id: &str) -> Result<Vec<NotebookEntry>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, notebook_id, entry_type, title, text_content, transcript_text,
+                image_path, audio_path, ai_status, ai_summary, tags_json,
+                sync_version, device_id, created_at, updated_at
+         FROM notebook_entries
+         WHERE notebook_id = ?1 AND deleted_at IS NULL
+         ORDER BY created_at DESC",
+    )?;
+    let rows = stmt.query_map(params![notebook_id], |r| {
+        let tags_json: String = r.get(10)?;
+        let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
+        Ok(NotebookEntry {
+            id: r.get(0)?,
+            notebook_id: r.get(1)?,
+            entry_type: r.get(2)?,
+            title: r.get(3)?,
+            text_content: r.get(4)?,
+            transcript_text: r.get(5)?,
+            image_path: r.get(6)?,
+            audio_path: r.get(7)?,
+            ai_status: r.get(8)?,
+            ai_summary: r.get(9)?,
+            tags,
+            sync_version: r.get(11)?,
+            device_id: r.get(12)?,
+            created_at: r.get(13)?,
+            updated_at: r.get(14)?,
+        })
+    })?;
+    Ok(rows.filter_map(|r| r.ok()).collect())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn create_notebook_entry(
+    conn: &Connection,
+    notebook_id: &str,
+    entry_type: &str,
+    title: &str,
+    text_content: &str,
+    transcript_text: &str,
+    image_path: Option<&str>,
+    audio_path: Option<&str>,
+    tags: &[String],
+) -> Result<NotebookEntry> {
+    let now = Local::now().to_rfc3339();
+    let eid = format!("NBE-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+    let tags_json = serde_json::to_string(tags).unwrap_or_else(|_| "[]".to_string());
+    let norm_type = match entry_type.trim().to_ascii_uppercase().as_str() {
+        "VOICE" => "VOICE",
+        "COMPOSITE_SCAN" | "SCAN" => "COMPOSITE_SCAN",
+        "FILE" => "FILE",
+        _ => "TEXT",
+    };
+
+    conn.execute(
+        "INSERT INTO notebook_entries (
+            id, notebook_id, entry_type, title, text_content, transcript_text,
+            image_path, audio_path, ai_status, ai_summary, tags_json,
+            sync_version, device_id, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'LOCAL_ONLY', '', ?9, 1, 'desktop', ?10, ?10)",
+        params![
+            eid,
+            notebook_id,
+            norm_type,
+            title.trim(),
+            text_content,
+            transcript_text,
+            image_path,
+            audio_path,
+            tags_json,
+            now
+        ],
+    )?;
+
+    let _ = conn.execute(
+        "INSERT INTO notebook_entries_fts (entry_id, notebook_id, title, text_content, transcript_text)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![eid, notebook_id, title.trim(), text_content, transcript_text],
+    );
+
+    let _ = conn.execute(
+        "UPDATE notebooks SET updated_at = ?2, sync_version = sync_version + 1 WHERE id = ?1",
+        params![notebook_id, now],
+    );
+
+    Ok(NotebookEntry {
+        id: eid,
+        notebook_id: notebook_id.to_string(),
+        entry_type: norm_type.to_string(),
+        title: title.trim().to_string(),
+        text_content: text_content.to_string(),
+        transcript_text: transcript_text.to_string(),
+        image_path: image_path.map(str::to_string),
+        audio_path: audio_path.map(str::to_string),
+        ai_status: "LOCAL_ONLY".to_string(),
+        ai_summary: String::new(),
+        tags: tags.to_vec(),
+        sync_version: 1,
+        device_id: "desktop".to_string(),
+        created_at: now.clone(),
+        updated_at: now,
+    })
+}
+
+pub fn delete_notebook_entry(conn: &Connection, entry_id: &str) -> Result<()> {
+    let now = Local::now().to_rfc3339();
+    conn.execute(
+        "UPDATE notebook_entries SET deleted_at = ?2, sync_version = sync_version + 1, updated_at = ?2 WHERE id = ?1",
+        params![entry_id, now],
+    )?;
+    let _ = conn.execute("DELETE FROM notebook_entries_fts WHERE entry_id = ?1", params![entry_id]);
+    Ok(())
+}
+
+pub fn mark_notebook_entry_queued(conn: &Connection, entry_id: &str) -> Result<()> {
+    let now = Local::now().to_rfc3339();
+    conn.execute(
+        "UPDATE notebook_entries SET ai_status = 'QUEUED', sync_version = sync_version + 1, updated_at = ?2 WHERE id = ?1",
+        params![entry_id, now],
+    )?;
+    Ok(())
+}
+
+// =========================================================================
+// v5.0: Visual Personal Item Catalog (Wardrobe / کمد لباس)
+// =========================================================================
+
+pub fn list_item_collections(conn: &Connection) -> Result<Vec<ItemCollection>> {
+    let mut stmt = conn.prepare(
+        "SELECT c.id, c.name, c.description, c.schema_hint_json, c.color_hex,
+                (SELECT COUNT(*) FROM catalog_items i WHERE i.collection_id = c.id AND i.deleted_at IS NULL) AS item_count,
+                c.sync_version, c.created_at, c.updated_at
+         FROM item_collections c
+         WHERE c.deleted_at IS NULL
+         ORDER BY c.updated_at DESC, c.name ASC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(ItemCollection {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            description: r.get(2)?,
+            schema_hint_json: r.get(3)?,
+            color_hex: r.get(4)?,
+            item_count: r.get(5)?,
+            sync_version: r.get(6)?,
+            created_at: r.get(7)?,
+            updated_at: r.get(8)?,
+        })
+    })?;
+    Ok(rows.filter_map(|r| r.ok()).collect())
+}
+
+pub fn upsert_item_collection(
+    conn: &Connection,
+    id: Option<&str>,
+    name: &str,
+    description: &str,
+    schema_hint_json: Option<&str>,
+    color_hex: Option<&str>,
+) -> Result<ItemCollection> {
+    let now = Local::now().to_rfc3339();
+    let cid = id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("COL-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()));
+    let hint = schema_hint_json.unwrap_or("{}");
+    let color = color_hex.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("#10B981");
+
+    let exists: i64 = conn
+        .query_row("SELECT COUNT(*) FROM item_collections WHERE id = ?1", params![cid], |r| r.get(0))
+        .unwrap_or(0);
+    if exists > 0 {
+        conn.execute(
+            "UPDATE item_collections SET name = ?2, description = ?3, schema_hint_json = ?4, color_hex = ?5,
+                    sync_version = sync_version + 1, deleted_at = NULL, updated_at = ?6
+             WHERE id = ?1",
+            params![cid, name.trim(), description.trim(), hint, color, now],
+        )?;
+    } else {
+        conn.execute(
+            "INSERT INTO item_collections (id, name, description, schema_hint_json, color_hex, sync_version, device_id, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 1, 'desktop', ?6, ?6)",
+            params![cid, name.trim(), description.trim(), hint, color, now],
+        )?;
+    }
+    conn.query_row(
+        "SELECT c.id, c.name, c.description, c.schema_hint_json, c.color_hex,
+                (SELECT COUNT(*) FROM catalog_items i WHERE i.collection_id = c.id AND i.deleted_at IS NULL),
+                c.sync_version, c.created_at, c.updated_at
+         FROM item_collections c WHERE c.id = ?1",
+        params![cid],
+        |r| {
+            Ok(ItemCollection {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                description: r.get(2)?,
+                schema_hint_json: r.get(3)?,
+                color_hex: r.get(4)?,
+                item_count: r.get(5)?,
+                sync_version: r.get(6)?,
+                created_at: r.get(7)?,
+                updated_at: r.get(8)?,
+            })
+        },
+    )
+}
+
+pub fn seed_sample_wardrobe_if_empty(conn: &Connection) -> Result<ItemCollection> {
+    let col_id = "COL-WARDROBE-SAMPLE";
+    let col = upsert_item_collection(
+        conn,
+        Some(col_id),
+        "کمد لباس",
+        "نمونه دیتابیس شخصی برای ثبت لباس‌ها با عکس و پیشنهاد ست کردن هوشمند",
+        Some(r#"{"attributes":["color","season","style","occasion","fabric"]}"#),
+        Some("#8B5CF6"),
+    )?;
+    let cnt: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM catalog_items WHERE collection_id = ?1 AND deleted_at IS NULL",
+            params![col_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+    if cnt == 0 {
+        let samples = [
+            (
+                "ITM-W1",
+                "پیراهن لینن سرمه‌ای",
+                "رویی",
+                "پیراهن نخی-لینن سرمه‌ای مناسب جلسه کاری نیمه‌رسمی و هوای معتدل",
+                r#"{"color":"سرمه‌ای","season":["بهار","تابستان","پاییز"],"style":"کژوال رسمی","occasion":["جلسه","روزمره"]}"#,
+            ),
+            (
+                "ITM-W2",
+                "شلوار کتان کرم",
+                "شلوار",
+                "شلوار کتان راسته رنگ کرم روشن که با سرمه‌ای و سفید خوب ست می‌شود",
+                r#"{"color":"کرم","season":["بهار","تابستان","پاییز"],"style":"کژوال رسمی","occasion":["جلسه","بیرون"]}"#,
+            ),
+            (
+                "ITM-W3",
+                "کتانی چرم سفید",
+                "کفش",
+                "کفش روزمره تمیز سفید چرمی مناسب استایل مینیمال و پیاده‌روی",
+                r#"{"color":"سفید","season":["چهارفصل"],"style":"مینیمال","occasion":["جلسه","روزمره","بیرون"]}"#,
+            ),
+        ];
+        let now = Local::now().to_rfc3339();
+        for (id, title, cat, note, attrs) in samples {
+            conn.execute(
+                "INSERT OR IGNORE INTO catalog_items (
+                    id, collection_id, title, image_path, audio_path, raw_note, transcript_text,
+                    category, attributes_json, ai_status, sync_version, device_id, created_at, updated_at
+                 ) VALUES (?1, ?2, ?3, NULL, NULL, ?4, '', ?5, ?6, 'LOCAL_ONLY', 1, 'desktop', ?7, ?7)",
+                params![id, col_id, title, note, cat, attrs, now],
+            )?;
+        }
+    }
+    Ok(col)
+}
+
+pub fn list_catalog_items(conn: &Connection, collection_id: &str) -> Result<Vec<CatalogItem>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, collection_id, title, image_path, audio_path, raw_note, transcript_text,
+                category, attributes_json, ai_status, sync_version, created_at, updated_at
+         FROM catalog_items
+         WHERE collection_id = ?1 AND deleted_at IS NULL
+         ORDER BY updated_at DESC",
+    )?;
+    let rows = stmt.query_map(params![collection_id], |r| {
+        Ok(CatalogItem {
+            id: r.get(0)?,
+            collection_id: r.get(1)?,
+            title: r.get(2)?,
+            image_path: r.get(3)?,
+            audio_path: r.get(4)?,
+            raw_note: r.get(5)?,
+            transcript_text: r.get(6)?,
+            category: r.get(7)?,
+            attributes_json: r.get(8)?,
+            ai_status: r.get(9)?,
+            sync_version: r.get(10)?,
+            created_at: r.get(11)?,
+            updated_at: r.get(12)?,
+        })
+    })?;
+    Ok(rows.filter_map(|r| r.ok()).collect())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn upsert_catalog_item(
+    conn: &Connection,
+    id: Option<&str>,
+    collection_id: &str,
+    title: &str,
+    image_path: Option<&str>,
+    audio_path: Option<&str>,
+    raw_note: &str,
+    transcript_text: &str,
+    category: &str,
+    attributes_json: Option<&str>,
+) -> Result<CatalogItem> {
+    let now = Local::now().to_rfc3339();
+    let iid = id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("ITM-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()));
+    let attrs = attributes_json.unwrap_or("{}");
+    let cat = if category.trim().is_empty() { "GENERAL" } else { category.trim() };
+
+    let exists: i64 = conn
+        .query_row("SELECT COUNT(*) FROM catalog_items WHERE id = ?1", params![iid], |r| r.get(0))
+        .unwrap_or(0);
+    if exists > 0 {
+        conn.execute(
+            "UPDATE catalog_items SET collection_id = ?2, title = ?3, image_path = COALESCE(?4, image_path),
+                    audio_path = COALESCE(?5, audio_path), raw_note = ?6, transcript_text = ?7,
+                    category = ?8, attributes_json = ?9, sync_version = sync_version + 1, deleted_at = NULL, updated_at = ?10
+             WHERE id = ?1",
+            params![iid, collection_id, title.trim(), image_path, audio_path, raw_note, transcript_text, cat, attrs, now],
+        )?;
+    } else {
+        conn.execute(
+            "INSERT INTO catalog_items (
+                id, collection_id, title, image_path, audio_path, raw_note, transcript_text,
+                category, attributes_json, ai_status, sync_version, device_id, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'LOCAL_ONLY', 1, 'desktop', ?10, ?10)",
+            params![iid, collection_id, title.trim(), image_path, audio_path, raw_note, transcript_text, cat, attrs, now],
+        )?;
+    }
+    let _ = conn.execute(
+        "UPDATE item_collections SET updated_at = ?2, sync_version = sync_version + 1 WHERE id = ?1",
+        params![collection_id, now],
+    );
+    conn.query_row(
+        "SELECT id, collection_id, title, image_path, audio_path, raw_note, transcript_text,
+                category, attributes_json, ai_status, sync_version, created_at, updated_at
+         FROM catalog_items WHERE id = ?1",
+        params![iid],
+        |r| {
+            Ok(CatalogItem {
+                id: r.get(0)?,
+                collection_id: r.get(1)?,
+                title: r.get(2)?,
+                image_path: r.get(3)?,
+                audio_path: r.get(4)?,
+                raw_note: r.get(5)?,
+                transcript_text: r.get(6)?,
+                category: r.get(7)?,
+                attributes_json: r.get(8)?,
+                ai_status: r.get(9)?,
+                sync_version: r.get(10)?,
+                created_at: r.get(11)?,
+                updated_at: r.get(12)?,
+            })
+        },
+    )
+}
+
+pub fn delete_catalog_item(conn: &Connection, item_id: &str) -> Result<()> {
+    let now = Local::now().to_rfc3339();
+    conn.execute(
+        "UPDATE catalog_items SET deleted_at = ?2, sync_version = sync_version + 1, updated_at = ?2 WHERE id = ?1",
+        params![item_id, now],
+    )?;
+    Ok(())
+}
+
+// =========================================================================
+// v5.0: Native Rust mab_asr Long-Audio Jobs
+// =========================================================================
+
+pub fn list_asr_jobs(conn: &Connection) -> Result<Vec<AsrJob>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, source_audio_path, duration_ms, processed_ms, total_segments,
+                completed_segments, status, model_name, last_error, created_at, updated_at
+         FROM asr_jobs
+         ORDER BY updated_at DESC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(AsrJob {
+            id: r.get(0)?,
+            source_audio_path: r.get(1)?,
+            duration_ms: r.get(2)?,
+            processed_ms: r.get(3)?,
+            total_segments: r.get(4)?,
+            completed_segments: r.get(5)?,
+            status: r.get(6)?,
+            model_name: r.get(7)?,
+            last_error: r.get(8)?,
+            created_at: r.get(9)?,
+            updated_at: r.get(10)?,
+        })
+    })?;
+    Ok(rows.filter_map(|r| r.ok()).collect())
+}
+
+// =========================================================================
+// v5.0: Mab-Vault Sort Packages
+// =========================================================================
+
+pub fn list_vault_sort_packages(conn: &Connection) -> Result<Vec<VaultSortPackage>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, file_paths_json, audio_path, transcript_text, user_note,
+                target_archive_dir, index_md_path, notebook_id, status, ai_summary,
+                last_error, created_at, updated_at
+         FROM vault_sort_packages
+         ORDER BY created_at DESC",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        let paths_json: String = r.get(1)?;
+        let file_paths: Vec<String> = serde_json::from_str(&paths_json).unwrap_or_default();
+        Ok(VaultSortPackage {
+            id: r.get(0)?,
+            file_paths,
+            audio_path: r.get(2)?,
+            transcript_text: r.get(3)?,
+            user_note: r.get(4)?,
+            target_archive_dir: r.get(5)?,
+            index_md_path: r.get(6)?,
+            notebook_id: r.get(7)?,
+            status: r.get(8)?,
+            ai_summary: r.get(9)?,
+            last_error: r.get(10)?,
+            created_at: r.get(11)?,
+            updated_at: r.get(12)?,
+        })
+    })?;
+    Ok(rows.filter_map(|r| r.ok()).collect())
+}
+
+pub fn create_vault_sort_package(
+    conn: &Connection,
+    file_paths: &[String],
+    audio_path: Option<&str>,
+    transcript_text: &str,
+    user_note: &str,
+    notebook_id: Option<&str>,
+) -> Result<VaultSortPackage> {
+    let now = Local::now().to_rfc3339();
+    let pid = format!("VSP-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+    let paths_json = serde_json::to_string(file_paths).unwrap_or_else(|_| "[]".to_string());
+    let nb = notebook_id.map(str::trim).filter(|s| !s.is_empty());
+
+    conn.execute(
+        "INSERT INTO vault_sort_packages (
+            id, file_paths_json, audio_path, transcript_text, user_note,
+            target_archive_dir, index_md_path, notebook_id, status, ai_summary,
+            last_error, sync_version, device_id, created_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, ?6, 'LOCAL_ONLY', '', NULL, 1, 'desktop', ?7, ?7)",
+        params![pid, paths_json, audio_path, transcript_text, user_note, nb, now],
+    )?;
+
+    Ok(VaultSortPackage {
+        id: pid,
+        file_paths: file_paths.to_vec(),
+        audio_path: audio_path.map(str::to_string),
+        transcript_text: transcript_text.to_string(),
+        user_note: user_note.to_string(),
+        target_archive_dir: None,
+        index_md_path: None,
+        notebook_id: nb.map(str::to_string),
+        status: "LOCAL_ONLY".to_string(),
+        ai_summary: String::new(),
+        last_error: None,
+        created_at: now.clone(),
+        updated_at: now,
+    })
+}
+
+pub fn get_vault_sort_package(conn: &Connection, pkg_id: &str) -> Result<VaultSortPackage> {
+    conn.query_row(
+        "SELECT id, file_paths_json, audio_path, transcript_text, user_note,
+                target_archive_dir, index_md_path, notebook_id, status, ai_summary,
+                last_error, created_at, updated_at
+         FROM vault_sort_packages WHERE id = ?1",
+        params![pkg_id],
+        |r| {
+            let paths_json: String = r.get(1)?;
+            let file_paths: Vec<String> = serde_json::from_str(&paths_json).unwrap_or_default();
+            Ok(VaultSortPackage {
+                id: r.get(0)?,
+                file_paths,
+                audio_path: r.get(2)?,
+                transcript_text: r.get(3)?,
+                user_note: r.get(4)?,
+                target_archive_dir: r.get(5)?,
+                index_md_path: r.get(6)?,
+                notebook_id: r.get(7)?,
+                status: r.get(8)?,
+                ai_summary: r.get(9)?,
+                last_error: r.get(10)?,
+                created_at: r.get(11)?,
+                updated_at: r.get(12)?,
+            })
+        },
+    )
+}
+
+pub fn update_vault_sort_package_result(
+    conn: &Connection,
+    pkg_id: &str,
+    status: &str,
+    target_archive_dir: Option<&str>,
+    index_md_path: Option<&str>,
+    ai_summary: &str,
+    last_error: Option<&str>,
+) -> Result<()> {
+    let now = Local::now().to_rfc3339();
+    conn.execute(
+        "UPDATE vault_sort_packages SET
+            status = ?2,
+            target_archive_dir = COALESCE(?3, target_archive_dir),
+            index_md_path = COALESCE(?4, index_md_path),
+            ai_summary = ?5,
+            last_error = ?6,
+            sync_version = sync_version + 1,
+            updated_at = ?7
+         WHERE id = ?1",
+        params![pkg_id, status, target_archive_dir, index_md_path, ai_summary, last_error, now],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

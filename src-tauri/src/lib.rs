@@ -2,10 +2,12 @@ pub mod db;
 pub mod ecosystem_core;
 pub mod file_extractor;
 pub mod llm;
+pub mod mab_asr;
 pub mod mab_focus_sync;
 pub mod mcp_tools;
 pub mod method_engine;
 pub mod models;
+pub mod modules;
 pub mod projector;
 pub mod vault_manager;
 
@@ -3569,8 +3571,574 @@ fn cmd_enqueue_legacy_reprocess(
     })
 }
 
+// =========================================================================
+// v5.0: Media Helpers (Offline Image & Audio Storage for Notebooks / Catalog)
+// =========================================================================
+
+#[tauri::command]
+fn cmd_save_media_base64(
+    state: State<'_, AppState>,
+    kind: String, // "image" | "audio"
+    original_filename: String,
+    base64_data: String,
+) -> Result<String, String> {
+    use base64::Engine;
+    let clean_b64 = base64_data
+        .split(',')
+        .next_back()
+        .unwrap_or(&base64_data)
+        .trim();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(clean_b64)
+        .map_err(|e| format!("خطا در دیکد base64 رسانه: {}", e))?;
+
+    let subdir = if kind.eq_ignore_ascii_case("audio") {
+        "audio"
+    } else {
+        "images"
+    };
+    let dir = state.app_data_dir.join("media").join(subdir);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let ext = std::path::Path::new(&original_filename)
+        .extension()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty() && s.len() <= 8)
+        .unwrap_or(if subdir == "audio" { "wav" } else { "png" });
+    let fname = format!(
+        "{}_{}_{}.{}",
+        subdir,
+        chrono::Local::now().format("%Y%m%d_%H%M%S"),
+        &uuid::Uuid::new_v4().to_string()[..6],
+        ext.to_lowercase()
+    );
+    let out_path = dir.join(fname);
+    fs::write(&out_path, bytes).map_err(|e| format!("خطا در ذخیره فایل رسانه: {}", e))?;
+    Ok(out_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn cmd_read_media_base64(file_path: String) -> Result<String, String> {
+    use base64::Engine;
+    let p = std::path::Path::new(&file_path);
+    if !p.is_file() {
+        return Err("فایل رسانه یافت نشد.".to_string());
+    }
+    let bytes = fs::read(p).map_err(|e| e.to_string())?;
+    let ext = p
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let mime = match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "ogg" => "audio/ogg",
+        "m4a" => "audio/mp4",
+        _ => "application/octet-stream",
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    Ok(format!("data:{};base64,{}", mime, encoded))
+}
+
+// =========================================================================
+// v5.0: Native Rust mab_asr Commands (NO VoxaLocal GUI, NO Python)
+// =========================================================================
+
+#[tauri::command]
+fn cmd_asr_status(state: State<'_, AppState>) -> Result<AsrStatus, String> {
+    Ok(mab_asr::get_asr_status(&state.app_data_dir, None))
+}
+
+#[tauri::command]
+fn cmd_asr_start_live(
+    state: State<'_, AppState>,
+    preferred_model: Option<String>,
+) -> Result<String, String> {
+    mab_asr::live::start_live_recording(&state.app_data_dir, preferred_model.as_deref())
+}
+
+#[tauri::command]
+fn cmd_asr_poll_live() -> Result<mab_asr::live::LiveTranscriptTick, String> {
+    Ok(mab_asr::live::poll_live_text())
+}
+
+#[tauri::command]
+fn cmd_asr_stop_live(
+    state: State<'_, AppState>,
+) -> Result<mab_asr::live::LiveRecordingResult, String> {
+    mab_asr::live::stop_live_recording(&state.app_data_dir)
+}
+
+#[tauri::command]
+fn cmd_asr_list_jobs(state: State<'_, AppState>) -> Result<Vec<AsrJob>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    list_asr_jobs(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn cmd_asr_transcribe_long_file(
+    state: State<'_, AppState>,
+    audio_path: String,
+    job_id: Option<String>,
+    preferred_model: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let app_data = state.app_data_dir.clone();
+    let db_path = app_data.join("mab_compass_v2.sqlite");
+    let src = PathBuf::from(&audio_path);
+    if !src.is_file() {
+        return Err("فایل صوتی یافت نشد.".to_string());
+    }
+    let result = tokio::task::spawn_blocking(move || {
+        let conn = Connection::open(&db_path).map_err(|e| e.to_string())?;
+        mab_asr::long_audio::run_long_audio_job(
+            &conn,
+            &app_data,
+            job_id.as_deref(),
+            &src,
+            preferred_model.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(serde_json::json!({
+        "job": result.0,
+        "segments": result.1,
+        "transcript": result.2,
+    }))
+}
+
+// =========================================================================
+// v5.0: Notebooks & Composite Knowledge Store Commands
+// =========================================================================
+
+#[tauri::command]
+fn cmd_list_notebooks(state: State<'_, AppState>) -> Result<Vec<Notebook>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    list_notebooks(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_upsert_notebook(
+    state: State<'_, AppState>,
+    id: Option<String>,
+    project_id: Option<String>,
+    title: String,
+    description: String,
+    color_hex: Option<String>,
+    icon: Option<String>,
+) -> Result<Notebook, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    upsert_notebook(
+        &conn,
+        id.as_deref(),
+        project_id.as_deref(),
+        &title,
+        &description,
+        color_hex.as_deref(),
+        icon.as_deref(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_delete_notebook(
+    state: State<'_, AppState>,
+    notebook_id: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    delete_notebook(&conn, &notebook_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_list_notebook_entries(
+    state: State<'_, AppState>,
+    notebook_id: String,
+) -> Result<Vec<NotebookEntry>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    list_notebook_entries(&conn, &notebook_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn cmd_create_notebook_entry(
+    state: State<'_, AppState>,
+    notebook_id: String,
+    entry_type: String,
+    title: String,
+    text_content: String,
+    transcript_text: String,
+    image_path: Option<String>,
+    audio_path: Option<String>,
+    tags: Option<Vec<String>>,
+) -> Result<NotebookEntry, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    create_notebook_entry(
+        &conn,
+        &notebook_id,
+        &entry_type,
+        &title,
+        &text_content,
+        &transcript_text,
+        image_path.as_deref(),
+        audio_path.as_deref(),
+        &tags.unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_delete_notebook_entry(
+    state: State<'_, AppState>,
+    entry_id: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    delete_notebook_entry(&conn, &entry_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_queue_notebook_entry_for_ai(
+    state: State<'_, AppState>,
+    entry_id: String,
+) -> Result<DashboardState, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let dash = get_dashboard_state(&conn).map_err(|e| e.to_string())?;
+    mark_notebook_entry_queued(&conn, &entry_id).map_err(|e| e.to_string())?;
+    let title: String = conn
+        .query_row(
+            "SELECT title FROM notebook_entries WHERE id = ?1",
+            [&entry_id],
+            |r| r.get(0),
+        )
+        .unwrap_or_else(|_| "یادداشت دفترچه".to_string());
+    let _ = insert_pending_queue_item(
+        &conn,
+        PendingQueueInput {
+            project_id: &dash.active_project.id,
+            session_id: &dash.active_copilot_session_id,
+            channel: "COPILOT",
+            user_message_id: None,
+            system_message_id: None,
+            knowledge_doc_id: None,
+            raw_event_id: None,
+            title_preview: &format!("دفترچه: {}", title),
+            source_type: "NOTEBOOK_ENTRY",
+            archived_path: Some(&entry_id),
+            last_error: None,
+        },
+    );
+    get_dashboard_state(&conn).map_err(|e| e.to_string())
+}
+
+// =========================================================================
+// v5.0: Visual Personal Item Catalog (Wardrobe / کمد لباس)
+// =========================================================================
+
+#[tauri::command]
+fn cmd_list_item_collections(state: State<'_, AppState>) -> Result<Vec<ItemCollection>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    list_item_collections(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_upsert_item_collection(
+    state: State<'_, AppState>,
+    id: Option<String>,
+    name: String,
+    description: String,
+    schema_hint_json: Option<String>,
+    color_hex: Option<String>,
+) -> Result<ItemCollection, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    upsert_item_collection(
+        &conn,
+        id.as_deref(),
+        &name,
+        &description,
+        schema_hint_json.as_deref(),
+        color_hex.as_deref(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_seed_sample_wardrobe(state: State<'_, AppState>) -> Result<ItemCollection, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    seed_sample_wardrobe_if_empty(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_list_catalog_items(
+    state: State<'_, AppState>,
+    collection_id: String,
+) -> Result<Vec<CatalogItem>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    list_catalog_items(&conn, &collection_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn cmd_upsert_catalog_item(
+    state: State<'_, AppState>,
+    id: Option<String>,
+    collection_id: String,
+    title: String,
+    image_path: Option<String>,
+    audio_path: Option<String>,
+    raw_note: String,
+    transcript_text: String,
+    category: String,
+    attributes_json: Option<String>,
+) -> Result<CatalogItem, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    upsert_catalog_item(
+        &conn,
+        id.as_deref(),
+        &collection_id,
+        &title,
+        image_path.as_deref(),
+        audio_path.as_deref(),
+        &raw_note,
+        &transcript_text,
+        &category,
+        attributes_json.as_deref(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_delete_catalog_item(
+    state: State<'_, AppState>,
+    item_id: String,
+) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    delete_catalog_item(&conn, &item_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_suggest_from_collection_local(
+    state: State<'_, AppState>,
+    collection_id: String,
+    query: String,
+) -> Result<String, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    let items = list_catalog_items(&conn, &collection_id).map_err(|e| e.to_string())?;
+    if items.is_empty() {
+        return Ok("هنوز آیتمی در این مجموعه ثبت نشده است.".to_string());
+    }
+    let q_lower = query.to_lowercase();
+    let mut by_cat: std::collections::BTreeMap<String, Vec<&CatalogItem>> =
+        std::collections::BTreeMap::new();
+    for it in &items {
+        by_cat.entry(it.category.clone()).or_default().push(it);
+    }
+    let mut lines = vec![format!("### پیشنهاد ترکیبی آفلاین برای: «{}»", query.trim())];
+    lines.push("*(بدون فراخوانی هوش مصنوعی؛ بر اساس دسته‌بندی و ویژگی‌های ثبت‌شده در دیتابیس)*\n".to_string());
+    for (cat, group) in by_cat {
+        let best = group
+            .iter()
+            .max_by_key(|it| {
+                let hay = format!("{} {} {} {}", it.title, it.raw_note, it.transcript_text, it.attributes_json).to_lowercase();
+                q_lower
+                    .split_whitespace()
+                    .filter(|w| w.chars().count() >= 2 && hay.contains(w))
+                    .count()
+            })
+            .copied()
+            .unwrap_or(group[0]);
+        lines.push(format!(
+            "- **{}:** {} ({})",
+            cat,
+            best.title,
+            if best.raw_note.trim().is_empty() {
+                "ثبت‌شده"
+            } else {
+                best.raw_note.trim()
+            }
+        ));
+    }
+    lines.push("\nبرای تحلیل عمیق‌تر توسط مدل، دکمه «ارسال درخواست به صف AI» را بزنید و سپس صف را دستی اجرا کنید.".to_string());
+    Ok(lines.join("\n"))
+}
+
+// =========================================================================
+// v5.0: Decoupled Mab-Vault Context-Menu Sorting (desktop-vault feature)
+// =========================================================================
+
+fn context_menu_batch_file() -> PathBuf {
+    let base = dirs::data_local_dir().unwrap_or_else(|| PathBuf::from("."));
+    base.join("MabCompass").join("context_menu_batch.json")
+}
+
+fn record_context_menu_cli_args() {
+    let args: Vec<String> = std::env::args().collect();
+    let mut picked: Vec<String> = Vec::new();
+    let mut i = 1;
+    while i < args.len() {
+        if args[i] == "--context-menu" {
+            if let Some(p) = args.get(i + 1) {
+                let trimmed = p.trim();
+                if !trimmed.is_empty() {
+                    picked.push(trimmed.to_string());
+                }
+                i += 1;
+            }
+        }
+        i += 1;
+    }
+    if picked.is_empty() {
+        return;
+    }
+    let batch_path = context_menu_batch_file();
+    if let Some(parent) = batch_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let mut existing: Vec<String> = fs::read_to_string(&batch_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
+    for p in picked {
+        if !existing.contains(&p) {
+            existing.push(p);
+        }
+    }
+    if let Ok(json) = serde_json::to_string_pretty(&existing) {
+        let _ = fs::write(&batch_path, json);
+    }
+}
+
+#[tauri::command]
+fn cmd_get_pending_context_menu_files(clear: Option<bool>) -> Result<Vec<String>, String> {
+    #[cfg(feature = "desktop-vault")]
+    {
+        let batch_path = context_menu_batch_file();
+        if !batch_path.is_file() {
+            return Ok(Vec::new());
+        }
+        let paths: Vec<String> = fs::read_to_string(&batch_path)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        if clear.unwrap_or(false) {
+            let _ = fs::remove_file(&batch_path);
+        }
+        Ok(paths)
+    }
+    #[cfg(not(feature = "desktop-vault"))]
+    {
+        let _ = clear;
+        Ok(Vec::new())
+    }
+}
+
+#[tauri::command]
+fn cmd_get_default_vault_archive_root() -> Result<String, String> {
+    #[cfg(feature = "desktop-vault")]
+    {
+        Ok(modules::vault::resolve_default_archive_root()
+            .to_string_lossy()
+            .to_string())
+    }
+    #[cfg(not(feature = "desktop-vault"))]
+    {
+        Err("ماژول دسکتاپ Mab-Vault در این بیلد فعال نیست.".to_string())
+    }
+}
+
+#[tauri::command]
+fn cmd_list_vault_sort_packages(state: State<'_, AppState>) -> Result<Vec<VaultSortPackage>, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    list_vault_sort_packages(&conn).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cmd_create_vault_sort_package(
+    state: State<'_, AppState>,
+    file_paths: Vec<String>,
+    audio_path: Option<String>,
+    transcript_text: String,
+    user_note: String,
+    notebook_id: Option<String>,
+) -> Result<VaultSortPackage, String> {
+    let conn = state.db.lock().map_err(|e| e.to_string())?;
+    create_vault_sort_package(
+        &conn,
+        &file_paths,
+        audio_path.as_deref(),
+        &transcript_text,
+        &user_note,
+        notebook_id.as_deref(),
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn cmd_execute_vault_sort_package(
+    state: State<'_, AppState>,
+    package_id: String,
+    suggested_rel_folder: Option<String>,
+    custom_archive_root: Option<String>,
+) -> Result<VaultSortResult, String> {
+    #[cfg(feature = "desktop-vault")]
+    {
+        let (pkg, nb_title) = {
+            let conn = state.db.lock().map_err(|e| e.to_string())?;
+            let pkg = get_vault_sort_package(&conn, &package_id).map_err(|e| e.to_string())?;
+            let nb_title: Option<String> = pkg.notebook_id.as_deref().and_then(|nid| {
+                conn.query_row("SELECT title FROM notebooks WHERE id = ?1", [nid], |r| r.get(0))
+                    .ok()
+            });
+            (pkg, nb_title)
+        };
+        let archive_root = custom_archive_root
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(modules::vault::resolve_default_archive_root);
+
+        let pkg_clone = pkg.clone();
+        let nb_clone = nb_title.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            modules::vault::worker::execute_vault_sort_package(
+                &archive_root,
+                &pkg_clone,
+                suggested_rel_folder.as_deref(),
+                nb_clone.as_deref(),
+                None,
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+
+        let conn = state.db.lock().map_err(|e| e.to_string())?;
+        update_vault_sort_package_result(
+            &conn,
+            &package_id,
+            "SORTED",
+            result.package.target_archive_dir.as_deref(),
+            Some(&result.index_md_path),
+            &format!("{} فایل آرشیو شد ({} تکراری).", result.moved_count, result.parked_duplicates),
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(result)
+    }
+    #[cfg(not(feature = "desktop-vault"))]
+    {
+        let _ = (state, package_id, suggested_rel_folder, custom_archive_root);
+        Err("ماژول دسکتاپ Mab-Vault در این بیلد فعال نیست.".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(feature = "desktop-vault")]
+    record_context_menu_cli_args();
+
     tauri::Builder::default()
         .setup(|app| {
             let app_data_dir = app
@@ -3669,7 +4237,39 @@ pub fn run() {
             cmd_read_raw_event_content,
             cmd_list_legacy_reprocess_candidates,
             cmd_backup_database_now,
-            cmd_enqueue_legacy_reprocess
+            cmd_enqueue_legacy_reprocess,
+            // v5.0: Media Helpers
+            cmd_save_media_base64,
+            cmd_read_media_base64,
+            // v5.0: Native Rust mab_asr
+            cmd_asr_status,
+            cmd_asr_start_live,
+            cmd_asr_poll_live,
+            cmd_asr_stop_live,
+            cmd_asr_list_jobs,
+            cmd_asr_transcribe_long_file,
+            // v5.0: Notebooks & Composite Knowledge Store
+            cmd_list_notebooks,
+            cmd_upsert_notebook,
+            cmd_delete_notebook,
+            cmd_list_notebook_entries,
+            cmd_create_notebook_entry,
+            cmd_delete_notebook_entry,
+            cmd_queue_notebook_entry_for_ai,
+            // v5.0: Personal Visual Item Catalog (Wardrobe)
+            cmd_list_item_collections,
+            cmd_upsert_item_collection,
+            cmd_seed_sample_wardrobe,
+            cmd_list_catalog_items,
+            cmd_upsert_catalog_item,
+            cmd_delete_catalog_item,
+            cmd_suggest_from_collection_local,
+            // v5.0: Decoupled Mab-Vault Context Menu Sorting
+            cmd_get_pending_context_menu_files,
+            cmd_get_default_vault_archive_root,
+            cmd_list_vault_sort_packages,
+            cmd_create_vault_sort_package,
+            cmd_execute_vault_sort_package
         ])
         .run(tauri::generate_context!())
         .expect("Error running Mab-Compass Tauri v2 application");

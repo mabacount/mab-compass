@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
+  BookOpen,
   Brain,
   CalendarDays,
   ChevronLeft,
@@ -16,6 +17,7 @@ import {
   PictureInPicture2,
   Plus,
   Settings,
+  Shirt,
   Terminal,
   Workflow,
   X,
@@ -41,6 +43,9 @@ import { SettingsView } from "./SettingsView";
 import { ArtifactViewerTab } from "./ArtifactViewerTab";
 import { SystemLogsPanel } from "./SystemLogsPanel";
 import { CalendarWorkspaceView } from "./CalendarWorkspaceView";
+import { NotebooksView } from "./NotebooksView";
+import { ItemCatalogView } from "./ItemCatalogView";
+import { VaultContextSortView } from "./VaultContextSortModal";
 
 export interface CanvasTab {
   id: string;
@@ -172,6 +177,12 @@ function getTabIcon(tab: CanvasTab) {
       return <Layers className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
     case "KNOWLEDGE_ARCHIVE":
       return <FolderArchive className="w-3.5 h-3.5 text-amber-400 shrink-0" />;
+    case "NOTEBOOKS":
+      return <BookOpen className="w-3.5 h-3.5 text-indigo-300 shrink-0" />;
+    case "ITEM_CATALOG":
+      return <Shirt className="w-3.5 h-3.5 text-violet-300 shrink-0" />;
+    case "VAULT_SORT":
+      return <FolderArchive className="w-3.5 h-3.5 text-amber-300 shrink-0" />;
     case "CALENDAR":
       return <CalendarDays className="w-3.5 h-3.5 text-indigo-400 shrink-0" />;
     case "ECOSYSTEM_CARDS":
@@ -559,6 +570,12 @@ export function AntigravityRightCanvas({
               onOpenAssignTask={onOpenAssignTask}
             />
           </div>
+        ) : activeTab.kind === "NOTEBOOKS" ? (
+          <NotebooksView onDashboardUpdate={onDashboardUpdated} onToast={onToast} />
+        ) : activeTab.kind === "ITEM_CATALOG" ? (
+          <ItemCatalogView onToast={onToast} />
+        ) : activeTab.kind === "VAULT_SORT" ? (
+          <VaultContextSortView onToast={onToast} />
         ) : activeTab.kind === "KNOWLEDGE_ARCHIVE" ? (
           <KnowledgeArchivePanel
             dash={dash}

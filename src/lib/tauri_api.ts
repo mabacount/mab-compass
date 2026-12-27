@@ -926,4 +926,293 @@ export const CompassApi = {
       mode,
       selectedItems,
     }),
+
+  // v5.0: Media Helpers (Offline Image & Audio Storage)
+  saveMediaBase64: (params: {
+    kind: "image" | "audio";
+    originalFilename: string;
+    base64Data: string;
+  }) => invoke<string>("cmd_save_media_base64", params),
+  readMediaBase64: (filePath: string) =>
+    invoke<string>("cmd_read_media_base64", { filePath }),
+
+  // v5.0: Native Rust mab_asr Engine (NO VoxaLocal GUI, NO Python)
+  getAsrStatus: () => invoke<AsrStatus>("cmd_asr_status"),
+  startAsrLive: (preferredModel?: string | null) =>
+    invoke<string>("cmd_asr_start_live", { preferredModel: preferredModel ?? null }),
+  pollAsrLive: () => invoke<LiveTranscriptTick>("cmd_asr_poll_live"),
+  stopAsrLive: () => invoke<LiveRecordingResult>("cmd_asr_stop_live"),
+  listAsrJobs: () => invoke<AsrJob[]>("cmd_asr_list_jobs"),
+  transcribeLongAudio: (params: {
+    audioPath: string;
+    jobId?: string | null;
+    preferredModel?: string | null;
+  }) =>
+    invoke<{ job: AsrJob; segments: AsrSegment[]; transcript: string }>(
+      "cmd_asr_transcribe_long_file",
+      {
+        audioPath: params.audioPath,
+        jobId: params.jobId ?? null,
+        preferredModel: params.preferredModel ?? null,
+      }
+    ),
+
+  // v5.0: Notebooks & Composite Knowledge Store
+  listNotebooks: () => invoke<Notebook[]>("cmd_list_notebooks"),
+  upsertNotebook: (params: {
+    id?: string | null;
+    projectId?: string | null;
+    title: string;
+    description: string;
+    colorHex?: string;
+    icon?: string;
+  }) =>
+    invoke<Notebook>("cmd_upsert_notebook", {
+      id: params.id ?? null,
+      projectId: params.projectId ?? null,
+      title: params.title,
+      description: params.description,
+      colorHex: params.colorHex ?? null,
+      icon: params.icon ?? null,
+    }),
+  deleteNotebook: (notebookId: string) =>
+    invoke<void>("cmd_delete_notebook", { notebookId }),
+  listNotebookEntries: (notebookId: string) =>
+    invoke<NotebookEntry[]>("cmd_list_notebook_entries", { notebookId }),
+  createNotebookEntry: (params: {
+    notebookId: string;
+    entryType: "TEXT" | "VOICE" | "COMPOSITE_SCAN" | "FILE";
+    title: string;
+    textContent: string;
+    transcriptText: string;
+    imagePath?: string | null;
+    audioPath?: string | null;
+    tags?: string[];
+  }) =>
+    invoke<NotebookEntry>("cmd_create_notebook_entry", {
+      notebookId: params.notebookId,
+      entryType: params.entryType,
+      title: params.title,
+      textContent: params.textContent,
+      transcriptText: params.transcriptText,
+      imagePath: params.imagePath ?? null,
+      audioPath: params.audioPath ?? null,
+      tags: params.tags ?? [],
+    }),
+  deleteNotebookEntry: (entryId: string) =>
+    invoke<void>("cmd_delete_notebook_entry", { entryId }),
+  queueNotebookEntryForAi: (entryId: string) =>
+    invoke<DashboardState>("cmd_queue_notebook_entry_for_ai", { entryId }),
+
+  // v5.0: Visual Personal Item Catalog (Wardrobe / کمد لباس)
+  listItemCollections: () => invoke<ItemCollection[]>("cmd_list_item_collections"),
+  upsertItemCollection: (params: {
+    id?: string | null;
+    name: string;
+    description: string;
+    schemaHintJson?: string;
+    colorHex?: string;
+  }) =>
+    invoke<ItemCollection>("cmd_upsert_item_collection", {
+      id: params.id ?? null,
+      name: params.name,
+      description: params.description,
+      schemaHintJson: params.schemaHintJson ?? null,
+      colorHex: params.colorHex ?? null,
+    }),
+  seedSampleWardrobe: () => invoke<ItemCollection>("cmd_seed_sample_wardrobe"),
+  listCatalogItems: (collectionId: string) =>
+    invoke<CatalogItem[]>("cmd_list_catalog_items", { collectionId }),
+  upsertCatalogItem: (params: {
+    id?: string | null;
+    collectionId: string;
+    title: string;
+    imagePath?: string | null;
+    audioPath?: string | null;
+    rawNote: string;
+    transcriptText: string;
+    category: string;
+    attributesJson?: string;
+  }) =>
+    invoke<CatalogItem>("cmd_upsert_catalog_item", {
+      id: params.id ?? null,
+      collectionId: params.collectionId,
+      title: params.title,
+      imagePath: params.imagePath ?? null,
+      audioPath: params.audioPath ?? null,
+      rawNote: params.rawNote,
+      transcriptText: params.transcriptText,
+      category: params.category,
+      attributesJson: params.attributesJson ?? null,
+    }),
+  deleteCatalogItem: (itemId: string) =>
+    invoke<void>("cmd_delete_catalog_item", { itemId }),
+  suggestFromCollectionLocal: (collectionId: string, query: string) =>
+    invoke<string>("cmd_suggest_from_collection_local", { collectionId, query }),
+
+  // v5.0: Decoupled Mab-Vault Context-Menu Sorting
+  getPendingContextMenuFiles: (clear?: boolean) =>
+    invoke<string[]>("cmd_get_pending_context_menu_files", { clear: clear ?? false }),
+  getDefaultVaultArchiveRoot: () =>
+    invoke<string>("cmd_get_default_vault_archive_root"),
+  listVaultSortPackages: () =>
+    invoke<VaultSortPackage[]>("cmd_list_vault_sort_packages"),
+  createVaultSortPackage: (params: {
+    filePaths: string[];
+    audioPath?: string | null;
+    transcriptText: string;
+    userNote: string;
+    notebookId?: string | null;
+  }) =>
+    invoke<VaultSortPackage>("cmd_create_vault_sort_package", {
+      filePaths: params.filePaths,
+      audioPath: params.audioPath ?? null,
+      transcriptText: params.transcriptText,
+      userNote: params.userNote,
+      notebookId: params.notebookId ?? null,
+    }),
+  executeVaultSortPackage: (params: {
+    packageId: string;
+    suggestedRelFolder?: string | null;
+    customArchiveRoot?: string | null;
+  }) =>
+    invoke<VaultSortResult>("cmd_execute_vault_sort_package", {
+      packageId: params.packageId,
+      suggestedRelFolder: params.suggestedRelFolder ?? null,
+      customArchiveRoot: params.customArchiveRoot ?? null,
+    }),
 };
+
+// =========================================================================
+// v5.0 TypeScript Interfaces
+// =========================================================================
+
+export interface Notebook {
+  id: string;
+  project_id: string | null;
+  title: string;
+  description: string;
+  color_hex: string;
+  icon: string;
+  entry_count: number;
+  sync_version: number;
+  device_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotebookEntry {
+  id: string;
+  notebook_id: string;
+  entry_type: "TEXT" | "VOICE" | "COMPOSITE_SCAN" | "FILE";
+  title: string;
+  text_content: string;
+  transcript_text: string;
+  image_path: string | null;
+  audio_path: string | null;
+  ai_status: "LOCAL_ONLY" | "QUEUED" | "PROCESSED" | "FAILED";
+  ai_summary: string;
+  tags: string[];
+  sync_version: number;
+  device_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ItemCollection {
+  id: string;
+  name: string;
+  description: string;
+  schema_hint_json: string;
+  color_hex: string;
+  item_count: number;
+  sync_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CatalogItem {
+  id: string;
+  collection_id: string;
+  title: string;
+  image_path: string | null;
+  audio_path: string | null;
+  raw_note: string;
+  transcript_text: string;
+  category: string;
+  attributes_json: string;
+  ai_status: "LOCAL_ONLY" | "QUEUED" | "PROCESSED" | "FAILED";
+  sync_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AsrStatus {
+  models_dir: string;
+  active_asr_model: string | null;
+  active_vad_model: string | null;
+  available_models: string[];
+  voxa_models_detected: boolean;
+  is_live_recording: boolean;
+  ready: boolean;
+  message: string;
+}
+
+export interface LiveTranscriptTick {
+  committed: string;
+  partial: string;
+  full_text: string;
+  duration_ms: number;
+}
+
+export interface LiveRecordingResult {
+  audio_path: string;
+  transcript: string;
+  duration_ms: number;
+  model_name: string;
+}
+
+export interface AsrJob {
+  id: string;
+  source_audio_path: string;
+  duration_ms: number;
+  processed_ms: number;
+  total_segments: number;
+  completed_segments: number;
+  status: string;
+  model_name: string;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AsrSegment {
+  segment_index: number;
+  start_ms: number;
+  end_ms: number;
+  text: string;
+}
+
+export interface VaultSortPackage {
+  id: string;
+  file_paths: string[];
+  audio_path: string | null;
+  transcript_text: string;
+  user_note: string;
+  target_archive_dir: string | null;
+  index_md_path: string | null;
+  notebook_id: string | null;
+  status: string;
+  ai_summary: string;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VaultSortResult {
+  package: VaultSortPackage;
+  moved_count: number;
+  parked_duplicates: number;
+  index_md_path: string;
+  warnings: string[];
+}

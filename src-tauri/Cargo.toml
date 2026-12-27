@@ -21,6 +21,10 @@ path = "src/bin/mab_compass_mcp.rs"
 [build-dependencies]
 tauri-build = { version = "2.0.0", features = [] }
 
+[features]
+default = ["desktop-vault"]
+desktop-vault = []
+
 [dependencies]
 tauri = { version = "2.0.0", features = [] }
 serde = { version = "1.0", features = ["derive"] }
@@ -34,11 +38,16 @@ chrono = { version = "0.4", features = ["serde"] }
 dirs = "5.0"
 uuid = { version = "1.8", features = ["v4"] }
 sha2 = "0.10"
+hex = "0.4"
 base64 = "0.22"
 encoding_rs = "0.8"
 pdf-extract = "0.12"
 quick-xml = "0.42"
 zip = { version = "2.6", default-features = false, features = ["deflate"] }
+tinyasr = "0.1"
+cpal = "0.15"
+flate2 = "1.0"
+hound = "3.5"
 
 [dev-dependencies]
 tempfile = "3.10"

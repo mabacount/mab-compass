@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  BookOpen,
   Brain,
   CalendarDays,
   ChevronDown,
@@ -15,9 +16,11 @@ import {
   GripVertical,
   Layers,
   MessageSquarePlus,
+  Mic,
   Plus,
   Settings,
   Settings2,
+  Shirt,
   Terminal,
   Trash2,
   Workflow,
@@ -30,6 +33,9 @@ export type BuiltinCanvasViewId =
   | "METHODS_BPMN"
   | "WBS"
   | "KNOWLEDGE_ARCHIVE"
+  | "NOTEBOOKS"
+  | "ITEM_CATALOG"
+  | "VAULT_SORT"
   | "CALENDAR"
   | "ECOSYSTEM_CARDS"
   | "SETTINGS"
@@ -42,6 +48,7 @@ interface AntigravitySidebarProps {
   isNarrowViewport?: boolean;
   onCloseMobile?: () => void;
   onNewConversation: () => void;
+  onOpenQuickCapture?: () => void;
   onOpenBuiltinView: (viewId: BuiltinCanvasViewId) => void;
   onSwitchProject: (projectId: string) => void;
   onOpenNewProject: (parentId?: string | null) => void;
@@ -78,6 +85,7 @@ export function AntigravitySidebar({
   isNarrowViewport = false,
   onCloseMobile,
   onNewConversation,
+  onOpenQuickCapture,
   onOpenBuiltinView,
   onSwitchProject,
   onOpenNewProject,
@@ -149,6 +157,27 @@ export function AntigravitySidebar({
       icon: Layers,
       badge: dash.open_tasks.length > 0 ? dash.open_tasks.length : null,
       accentClass: "text-emerald-400",
+    },
+    {
+      id: "NOTEBOOKS",
+      label: "دفترچه‌ها (دانش محلی)",
+      icon: BookOpen,
+      badge: null,
+      accentClass: "text-indigo-300",
+    },
+    {
+      id: "ITEM_CATALOG",
+      label: "آیتم‌ها و کمد لباس",
+      icon: Shirt,
+      badge: null,
+      accentClass: "text-violet-300",
+    },
+    {
+      id: "VAULT_SORT",
+      label: "مرتب‌سازی Mab-Vault",
+      icon: FolderArchive,
+      badge: null,
+      accentClass: "text-amber-300",
     },
     {
       id: "KNOWLEDGE_ARCHIVE",
@@ -242,21 +271,31 @@ export function AntigravitySidebar({
               </div>
             </div>
           )}
-          {/* + New Conversation button (Antigravity signature top button) */}
-          <div className="p-2.5 pb-1.5 shrink-0">
+          {/* + New Conversation & Quick Capture («هی بنده») */}
+          <div className="p-2.5 pb-1.5 shrink-0 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 onNewConversation();
                 if (isNarrowViewport && onCloseMobile) onCloseMobile();
               }}
-              className="w-full px-3 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[12.5px] font-medium text-white flex items-center gap-2 transition"
+              className="flex-1 px-2.5 py-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-[12px] font-medium text-white flex items-center gap-1.5 transition"
             >
               <Plus className="w-3.5 h-3.5 text-white/80 shrink-0" />
               <span dir="rtl" className="truncate">
                 گفتگوی جدید
               </span>
             </button>
+            {onOpenQuickCapture && (
+              <button
+                type="button"
+                onClick={onOpenQuickCapture}
+                title="ثبت سریع آفلاین «هی بنده» (Ctrl+Shift+Space)"
+                className="px-2 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 flex items-center gap-1 text-[11px] font-semibold shrink-0 transition"
+              >
+                <Mic className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           {/* Quick Links (replaces Automations / Customizations — opens Right Canvas Tabs!) */}
